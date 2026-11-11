@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.10.2" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Plan: Firmware runtime loop -- panel controls the layout without the PC</title>
+  <style>
+
+html {
+color: #1a1a1a;
+background-color: #fdfdfd;
+}
+body {
+margin: 0 auto;
+max-width: 36em;
+padding-left: 50px;
+padding-right: 50px;
+padding-top: 50px;
+padding-bottom: 50px;
+hyphens: auto;
+overflow-wrap: break-word;
+text-rendering: optimizeLegibility;
+font-kerning: normal;
+}
+@media (max-width: 600px) {
+body {
+font-size: 0.9em;
+padding: 12px;
+}
+h1 {
+font-size: 1.8em;
+}
+}
+@media print {
+html {
+background-color: white;
+}
+body {
+background-color: transparent;
+color: black;
+}
+p, h2, h3 {
+orphans: 3;
+widows: 3;
+}
+h2, h3, h4 {
+page-break-after: avoid;
+}
+}
+p {
+margin: 1em 0;
+}
+a {
+color: #1a1a1a;
+}
+a:visited {
+color: #1a1a1a;
+}
+img {
+max-width: 100%;
+}
+svg {
+height: auto;
+max-width: 100%;
+}
+h1, h2, h3, h4, h5, h6 {
+margin-top: 1.4em;
+}
+h5, h6 {
+font-size: 1em;
+font-style: italic;
+}
+h6 {
+font-weight: normal;
+}
+ol, ul {
+padding-left: 1.7em;
+margin-top: 1em;
+}
+li > ol, li > ul {
+margin-top: 0;
+}
+blockquote {
+margin: 1em 0 1em 1.7em;
+padding-left: 1em;
+border-left: 2px solid #e6e6e6;
+color: #606060;
+}
+code {
+white-space: pre-wrap;
+font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+font-size: 85%;
+margin: 0;
+hyphens: manual;
+}
+pre {
+margin: 1em 0;
+overflow: auto;
+}
+pre code {
+padding: 0;
+overflow: visible;
+overflow-wrap: normal;
+}
+.sourceCode {
+background-color: transparent;
+overflow: visible;
+}
+hr {
+border: none;
+border-top: 1px solid #1a1a1a;
+height: 1px;
+margin: 1em 0;
+}
+table {
+margin: 1em 0;
+border-collapse: collapse;
+width: 100%;
+overflow-x: auto;
+display: block;
+font-variant-numeric: lining-nums tabular-nums;
+}
+table caption {
+margin-bottom: 0.75em;
+}
+tbody {
+margin-top: 0.5em;
+border-top: 1px solid #1a1a1a;
+border-bottom: 1px solid #1a1a1a;
+}
+th {
+border-top: 1px solid #1a1a1a;
+padding: 0.25em 0.5em 0.25em 0.5em;
+}
+td {
+padding: 0.125em 0.5em 0.25em 0.5em;
+}
+header {
+margin-bottom: 4em;
+text-align: center;
+}
+#TOC li {
+list-style: none;
+}
+#TOC ul {
+padding-left: 1.3em;
+}
+#TOC > ul {
+padding-left: 0;
+}
+#TOC a:not(:hover) {
+text-decoration: none;
+}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Plan: Firmware runtime loop -- panel controls the
+layout without the PC</h1>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#1-rules-from-the-site-owner-2026-11-05" id="toc-1-rules-from-the-site-owner-2026-11-05">1. Rules (from the site
+owner, 2026-11-05)</a></li>
+<li><a href="#2-feedback-encoding" id="toc-2-feedback-encoding">2.
+Feedback encoding</a></li>
+<li><a href="#3-scope" id="toc-3-scope">3. Scope</a></li>
+<li><a href="#4-what-already-exists" id="toc-4-what-already-exists">4.
+What already exists</a></li>
+<li><a href="#5-design" id="toc-5-design">5. Design</a>
+<ul>
+<li><a href="#51-non-blocking-serial" id="toc-51-non-blocking-serial">5.1 Non-blocking serial</a></li>
+<li><a href="#52-polling-always-every-10-ms" id="toc-52-polling-always-every-10-ms">5.2 Polling (always, every 10
+ms)</a></li>
+<li><a href="#53-events" id="toc-53-events">5.3 Events</a></li>
+<li><a href="#54-panel-leds" id="toc-54-panel-leds">5.4 Panel
+LEDs</a></li>
+<li><a href="#55-boot" id="toc-55-boot">5.5 Boot</a></li>
+<li><a href="#56-pausing-for-the-config-tool" id="toc-56-pausing-for-the-config-tool">5.6 Pausing for the config
+tool</a></li>
+<li><a href="#57-errors" id="toc-57-errors">5.7 Errors</a></li>
+<li><a href="#58-budget-atmega328p" id="toc-58-budget-atmega328p">5.8
+Budget (ATmega328P)</a></li>
+</ul></li>
+<li><a href="#6-config-tool-changes-c" id="toc-6-config-tool-changes-c">6. Config tool changes (C#)</a></li>
+<li><a href="#7-tests" id="toc-7-tests">7. Tests</a></li>
+<li><a href="#8-steps" id="toc-8-steps">8. Steps</a></li>
+<li><a href="#9-open-questions" id="toc-9-open-questions">9. Open
+questions</a></li>
+</ul>
+</nav>
+<p>Goal: with no PC attached, the Arduino reads the SVB panel switches,
+drives the pens motors and the dreieskive, and lights the panel LEDs
+from the pens feedback. Everything it needs is already in EEPROM; today
+<code>loop()</code> only serves serial commands.</p>
+<p>Background: <code>PLAN_Phase1.md</code> &quot;Runtime / production
+behavior&quot;, <code>chatlogs/stillverk.chatlog.md</code> &quot;Motor drive vs
+feedback&quot; and &quot;Motor travel timing&quot;,
+<code>chatlogs/panel-bench-test.chatlog.md</code>.</p>
+<h1 id="1-rules-from-the-site-owner-2026-11-05">1. Rules (from the site
+owner, 2026-11-05)</h1>
+<ol type="1">
+<li>Motors move ONLY on request from the panel. Nothing else moves them
+at runtime.</li>
+<li>Everything is polled all the time, and every panel switch / pens
+pair is independent: while one pens moves, another switch can
+change.</li>
+<li>Event driven, no per-pens state machine. Two kinds of event, each
+acted on at once:
+<ol type="1">
+<li><strong>Panel switch changed</strong> -&gt; send the new position to
+its pens.</li>
+<li><strong>Pens feedback changed</strong> -&gt; left its position
+(feedback <code>00</code> in the owner&#39;s notation): turn off its LEDs.
+Reached a position: turn on that position&#39;s LED.</li>
+</ol></li>
+<li>A switch flipped back during a move needs no special case: it is
+just one more panel event, and the feedback events follow the
+motor.</li>
+<li>Track monitoring comes later.</li>
+<li>Panel LEDs are always active-low. SCB signal LEDs are always
+active-high. Fixed per board type, so no polarity is stored.</li>
+<li>At boot, every pens is synced to its panel switch.</li>
+<li>Dreieskive with CW and CCW both active = error: stop the motor.</li>
+<li>Signal lamps and the green request come later.</li>
+</ol>
+<h1 id="2-feedback-encoding">2. Feedback encoding</h1>
+<p>The site owner writes a move as <code>10 -&gt; 00 -&gt; 01</code>,
+with <code>11</code> = error. That notation is 1 = contact closed. The
+firmware reads raw pin levels with pull-ups, where a closed contact
+reads 0, so the same move is <code>10 -&gt; 11 -&gt; 01</code> raw (as
+in <code>stillverk.chatlog.md</code>), and the error is raw
+<code>00</code>. The Rett contact closes at Rett, the Avvik contact at
+Avvik. <code>feedback_state()</code> maps raw levels (Rett pin, Avvik
+pin) this way:</p>
+<table>
+<thead>
+<tr>
+<th>Raw (pin level)</th>
+<th>Owner notation</th>
+<th><code>feedback_state()</code></th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>01</td>
+<td>10</td>
+<td>RETT</td>
+<td>Rett contact closed</td>
+</tr>
+<tr>
+<td>10</td>
+<td>01</td>
+<td>AVVIK</td>
+<td>Avvik contact closed</td>
+</tr>
+<tr>
+<td>11</td>
+<td>00</td>
+<td>BETWEEN</td>
+<td>Travelling, both contacts open</td>
+</tr>
+<tr>
+<td>00</td>
+<td>11</td>
+<td>FAULT</td>
+<td>Error: both contacts closed</td>
+</tr>
+</tbody>
+</table>
+<p>Corrected 2026-11-11: up to then the firmware and Motor Scan had Rett
+and Avvik swapped together (the pin stored as &quot;Rett&quot; was the contact
+that is open at Rett). It behaved right because both sides agreed, but
+the stored names were the wrong contacts. EEPROM layout v2 is rescanned
+anyway.</p>
+<h1 id="3-scope">3. Scope</h1>
+<p>In (version 1): pens, panel LEDs, dreieskive, serial commands keep
+working, config tool can pause the runtime.</p>
+<p>Out: signal lamps, green request, panel signal-lamp LEDs
+(<code>Q</code> roles 2-4, left dark), track detection, MCP23017
+interrupts (polling is enough here), how an error is shown (site owner
+decides later -- see Errors).</p>
+<h1 id="4-what-already-exists">4. What already exists</h1>
+<table>
+<thead>
+<tr>
+<th>Need</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pens slot -&gt; motor vaddr/bit/polarity, feedback vaddr/bits</td>
+<td><code>resolve_switch()</code>, <code>REGION_SLOT_*</code></td>
+</tr>
+<tr>
+<td>Feedback state</td>
+<td><code>read_switch_state()</code></td>
+</tr>
+<tr>
+<td>Panel input -&gt; kind, target slot, polarity</td>
+<td><code>REGION_SVBSW_*</code> (<code>P</code> records)</td>
+</tr>
+<tr>
+<td>Panel LED -&gt; target slot, role</td>
+<td><code>REGION_PLED_*</code> (<code>Q</code> records)</td>
+</tr>
+<tr>
+<td>Dreieskive motor vaddr, pins, CW polarity</td>
+<td><code>ADDR_DREI_*</code></td>
+</tr>
+<tr>
+<td>Mux select per access, I2C timeout</td>
+<td><code>mcp_read_reg</code>/<code>mcp_write_reg</code>,
+<code>Wire.setWireTimeout</code></td>
+</tr>
+</tbody>
+</table>
+<h1 id="5-design">5. Design</h1>
+<h2 id="51-non-blocking-serial">5.1 Non-blocking serial</h2>
+<p><code>loop()</code> today calls <code>readLine()</code>, which uses
+<code>Serial.readBytesUntil</code> with a 5 s timeout. With no PC that
+blocks for 5 s on every pass. Change: collect characters from
+<code>Serial.available()</code> into a line buffer without waiting;
+dispatch when <code>&#39;\n&#39;</code> arrives. Bulk commands
+(<code>HWU</code>, <code>SCU</code>) keep their blocking
+<code>readLine()</code> inside the handler; the runtime just pauses
+while one runs.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> loop<span class="op">()</span> <span class="op">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    serviceSerial<span class="op">();</span>               <span class="co">// non-blocking, dispatches complete lines</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span><span class="va">g_runtimeOn</span><span class="op">)</span> runtimeTick<span class="op">();</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<h2 id="52-polling-always-every-10-ms">5.2 Polling (always, every 10
+ms)</h2>
+<p>Each tick reads, once per chip and port:</p>
+<ol type="1">
+<li>every panel input port in the <code>P</code> table (Fossli: 0x20 A,
+0x21 A),</li>
+<li>every feedback port in the switch table
+(<code>SlotFeedbackVAddr</code>, port A; Fossli: the 2 SCB chips).</li>
+</ol>
+<p>RAM keeps only the last debounced value of each read port. An event
+is a debounced bit that differs from that value: the same level on 3
+reads in a row (~30 ms). That rides out contact bounce on the panel
+switches and on the feedback contacts at arrival.</p>
+<h2 id="53-events">5.3 Events</h2>
+<p>No per-pens state is kept; the LEDs follow the feedback.</p>
+<p><strong>Panel switch event</strong> (<code>P</code> table, by
+kind):</p>
+<ol type="1">
+<li>Pens (kind 0): <code>rett = (level == SvbSwPolarity)</code>. Motor
+bit = <code>rett ? SlotPolarity : 1 - SlotPolarity</code>.
+Read-modify-write <code>OLATB</code> on the motor chip, the same as
+<code>cmdSW</code>, without the wait. Nothing else.</li>
+<li>Dreieskive (kind 1): CW active -&gt; CW, CCW active -&gt; CCW,
+neither -&gt; stop. Both active -&gt; stop and report an error.</li>
+</ol>
+<p><strong>Feedback event</strong> (per pens slot, from its Rett/Avvik
+bits):</p>
+<table>
+<thead>
+<tr>
+<th>New feedback (raw)</th>
+<th>Owner notation</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BETWEEN (11)</td>
+<td>00</td>
+<td>Left its position: both LEDs off</td>
+</tr>
+<tr>
+<td>RETT (01)</td>
+<td>10</td>
+<td>Rett LED on, Avvik LED off</td>
+</tr>
+<tr>
+<td>AVVIK (10)</td>
+<td>01</td>
+<td>Avvik LED on, Rett LED off</td>
+</tr>
+<tr>
+<td>FAULT (00)</td>
+<td>11</td>
+<td>Error: both LEDs off, report</td>
+</tr>
+</tbody>
+</table>
+<p>Results:</p>
+<ol type="1">
+<li>Several pens can move at once; each one&#39;s events are
+independent.</li>
+<li>Switch flipped back mid-move: the motor bit flips back, the feedback
+returns to the old end, its LED comes back on.</li>
+<li>A fast pens that skips the BETWEEN reading still lights the right
+LED: the arrival event sets both LEDs.</li>
+<li>A pens moved by hand: the LEDs follow it. The motor is not driven
+back.</li>
+</ol>
+<p>Trade-off of having no state: the firmware does not know where a pens
+was told to go, so it cannot detect &quot;never arrived&quot; (timeout) or
+&quot;arrived at the wrong end&quot;. The operator sees it instead: both LEDs stay
+off, or the LED does not match the panel switch (as in
+<code>stillverk.chatlog.md</code>, &quot;Motor drive vs feedback&quot;). If those
+errors are wanted later, one byte per pens (the requested end) and a
+start time are enough.</p>
+<h2 id="54-panel-leds">5.4 Panel LEDs</h2>
+<ol type="1">
+<li>Only the runtime writes the panel LED ports, so keep the last
+written byte per LED port in RAM and write a port only when its byte
+changes.</li>
+<li>On = low (active-low, all panel LEDs).</li>
+<li>SCB signal LEDs are not driven in version 1. When they are: on =
+high.</li>
+</ol>
+<h2 id="55-boot">5.5 Boot</h2>
+<p>PROD mode, after <code>apply_all_board_hw()</code>:</p>
+<ol type="1">
+<li>Write all panel LED ports dark. (Boot clears OLAT to 0x00, which
+lights every active-low panel LED.)</li>
+<li>Read every panel input and feedback port once. Treat every panel
+input as changed: each pens gets its panel position, and the dreieskive
+its switch position.</li>
+<li>Treat every feedback as changed: pens already at an end light that
+LED at once; the rest light as they arrive (~5 s).</li>
+</ol>
+<p>TEST mode: the runtime never runs (I2C is off).</p>
+<h2 id="56-pausing-for-the-config-tool">5.6 Pausing for the config
+tool</h2>
+<p>New command <code>RT &lt;0|1&gt;</code>: <code>RT 0</code> stops the
+runtime (no panel reads, no motor writes, no LED writes),
+<code>RT 1</code> starts it again. <code>RT</code> alone answers
+<code>RT &lt;0|1&gt; &lt;pens error mask, 8 hex digits&gt; &lt;dreieskive error 0|1&gt;</code>.
+<code>SI</code> is unchanged (the C# side matches its
+<code>MODE P</code> ending).</p>
+<ol type="1">
+<li>The config tool sends <code>RT 0</code> right after connecting, so
+Operate and the bench tests don&#39;t fight the runtime. It sends
+<code>RT 1</code> on Quit.</li>
+<li><code>RT 1</code> runs steps 2-3 of the boot (section 5): the panel
+decides where every pens goes. Pens moved in Operate go back to their
+panel position.</li>
+<li>If the PC disconnects without <code>RT 1</code>, the runtime stays
+stopped until reboot. Most Uno boards reset when the serial port opens
+or closes (DTR), so in practice it restarts anyway.</li>
+</ol>
+<h2 id="57-errors">5.7 Errors</h2>
+<p>How to show an error is open (site owner decides later). Version 1
+has two errors: pens feedback FAULT (raw 00), and dreieskive CW + CCW
+both active.</p>
+<ol type="1">
+<li>Pens in error: both LEDs off (the feedback event already does
+that).</li>
+<li>Print one line on serial, e.g. <code>ERR pens 3 fault</code>. No PC
+is usually attached, so this is for bench and debugging only.</li>
+<li>Keep a bit per pens and one for the dreieskive, set while the error
+is present; <code>RT</code> reports them and Status shows them. The bit
+clears on the next good feedback or switch reading.</li>
+<li>Error lines start with <code>!</code>, so the config tool prints
+them at once instead of taking them as a command reply.</li>
+</ol>
+<h2 id="58-budget-atmega328p">5.8 Budget (ATmega328P)</h2>
+<ol type="1">
+<li>RAM: last debounced byte + debounce counter per read port (a
+handful), 32 error bits, LED port bytes: well under 100 bytes. Tables
+stay in EEPROM and are read on use, the same as today.</li>
+<li>I2C at 100 kHz: a register read is ~0.3 ms. Fossli per 10 ms tick: 2
+panel + 2 feedback reads = ~1.2 ms, ~12 % bus load. Motor and LED writes
+only on events.</li>
+</ol>
+<h1 id="6-config-tool-changes-c">6. Config tool changes (C#)</h1>
+<ol type="1">
+<li><code>RT 0</code> on connect, <code>RT 1</code> on Quit
+(<code>Program.cs</code>, <code>IArduinoDevice</code>).</li>
+<li>Status (<code>StatusSession</code>): runtime on/off and current
+errors.</li>
+<li>No LED polarity change: <code>PanelScanSession.LedLevel</code>
+(active-low) is correct for every panel.</li>
+</ol>
+<h1 id="7-tests">7. Tests</h1>
+<ol type="1">
+<li>C#: unit tests for the <code>RT</code> and error wire formats
+(NSubstitute, as the existing tests do).</li>
+<li>Integration (hardware, <code>[Explicit]</code>):
+<code>RT 0</code>/<code>RT 1</code> answer <code>OK</code>;
+<code>SI</code> reports the state.</li>
+<li>Bench, panel only: without the mux, motor vaddr 0x40 aliases the
+panel chip at 0x20 (<code>chatlogs/panel-bench-test.chatlog.md</code>).
+Remove the Venstre slot or fit the mux first. Then: flip a switch, check
+the motor <code>OLATB</code> with Bench test -&gt; D.</li>
+<li>Layout with motor boards: switch -&gt; old LED stays lit until the
+pens leaves -&gt; old LED off -&gt; new LED on after ~5 s. Move 2
+switches at once -&gt; both pens move. Flip a switch back mid-move -&gt;
+the pens reverses and the old LED comes back. Short both feedback
+contacts -&gt; error.</li>
+</ol>
+<h1 id="8-steps">8. Steps</h1>
+<p>Status 2026-11-05, branch <code>Phase2</code>: steps 1-5 implemented,
+compiled and uploaded to the bench board; not yet run against the
+panel.</p>
+<p>Implementation notes:</p>
+<ol type="1">
+<li>Dreieskive inputs are assumed active-low (pull-up, switch to GND);
+there is no stored polarity for them. Marked <code>shortcut:</code> in
+<code>rt_panel_event</code>.</li>
+<li>Watch lists: up to 16 read ports and 8 LED ports
+(<code>RT_PORT_CAP</code>, <code>RT_LEDPORT_CAP</code>).</li>
+<li>The LED port byte starts from the chip&#39;s OLAT, so non-LED bits on an
+LED port are kept.</li>
+<li>C#: <code>RuntimeStatus</code> parses <code>RT</code>;
+<code>ArduinoConnection.ReconnectCommand</code> re-sends
+<code>RT 0</code> after a reconnect; Config -&gt; A (restart) pauses
+again.</li>
+</ol>
+<p>Steps in order:</p>
+<ol type="1">
+<li>Firmware: non-blocking serial (<code>serviceSerial</code>),
+<code>RT</code> command, <code>SI</code> state. No behavior change while
+the runtime is off.</li>
+<li>Firmware: polling + debounce, panel and feedback events, LEDs, boot
+sync.</li>
+<li>Firmware: dreieskive.</li>
+<li>Firmware: error reporting on serial and in <code>SI</code>.</li>
+<li>C#: <code>RT</code> on connect/quit, status line.</li>
+<li>Chatlog with the bench and layout results.</li>
+</ol>
+<h1 id="9-open-questions">9. Open questions</h1>
+<ol type="1">
+<li>How should an error be shown on the panel? (Site owner will
+decide.)</li>
+<li>Signal lamps and the green request. (Later.)</li>
+</ol>
+</body>
+</html>

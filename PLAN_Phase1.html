@@ -1,0 +1,2149 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.10.2" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Plan: Phase 1 Implementation (FSCB over direct I2C)</title>
+  <style>
+
+html {
+color: #1a1a1a;
+background-color: #fdfdfd;
+}
+body {
+margin: 0 auto;
+max-width: 36em;
+padding-left: 50px;
+padding-right: 50px;
+padding-top: 50px;
+padding-bottom: 50px;
+hyphens: auto;
+overflow-wrap: break-word;
+text-rendering: optimizeLegibility;
+font-kerning: normal;
+}
+@media (max-width: 600px) {
+body {
+font-size: 0.9em;
+padding: 12px;
+}
+h1 {
+font-size: 1.8em;
+}
+}
+@media print {
+html {
+background-color: white;
+}
+body {
+background-color: transparent;
+color: black;
+}
+p, h2, h3 {
+orphans: 3;
+widows: 3;
+}
+h2, h3, h4 {
+page-break-after: avoid;
+}
+}
+p {
+margin: 1em 0;
+}
+a {
+color: #1a1a1a;
+}
+a:visited {
+color: #1a1a1a;
+}
+img {
+max-width: 100%;
+}
+svg {
+height: auto;
+max-width: 100%;
+}
+h1, h2, h3, h4, h5, h6 {
+margin-top: 1.4em;
+}
+h5, h6 {
+font-size: 1em;
+font-style: italic;
+}
+h6 {
+font-weight: normal;
+}
+ol, ul {
+padding-left: 1.7em;
+margin-top: 1em;
+}
+li > ol, li > ul {
+margin-top: 0;
+}
+blockquote {
+margin: 1em 0 1em 1.7em;
+padding-left: 1em;
+border-left: 2px solid #e6e6e6;
+color: #606060;
+}
+code {
+white-space: pre-wrap;
+font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+font-size: 85%;
+margin: 0;
+hyphens: manual;
+}
+pre {
+margin: 1em 0;
+overflow: auto;
+}
+pre code {
+padding: 0;
+overflow: visible;
+overflow-wrap: normal;
+}
+.sourceCode {
+background-color: transparent;
+overflow: visible;
+}
+hr {
+border: none;
+border-top: 1px solid #1a1a1a;
+height: 1px;
+margin: 1em 0;
+}
+table {
+margin: 1em 0;
+border-collapse: collapse;
+width: 100%;
+overflow-x: auto;
+display: block;
+font-variant-numeric: lining-nums tabular-nums;
+}
+table caption {
+margin-bottom: 0.75em;
+}
+tbody {
+margin-top: 0.5em;
+border-top: 1px solid #1a1a1a;
+border-bottom: 1px solid #1a1a1a;
+}
+th {
+border-top: 1px solid #1a1a1a;
+padding: 0.25em 0.5em 0.25em 0.5em;
+}
+td {
+padding: 0.125em 0.5em 0.25em 0.5em;
+}
+header {
+margin-bottom: 4em;
+text-align: center;
+}
+#TOC li {
+list-style: none;
+}
+#TOC ul {
+padding-left: 1.3em;
+}
+#TOC > ul {
+padding-left: 0;
+}
+#TOC a:not(:hover) {
+text-decoration: none;
+}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Plan: Phase 1 Implementation (FSCB over direct
+I2C)</h1>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#1-relationship-to-other-docs" id="toc-1-relationship-to-other-docs">1. Relationship to other
+docs</a></li>
+<li><a href="#2-guiding-architectural-decision-revised" id="toc-2-guiding-architectural-decision-revised">2. Guiding
+architectural decision (revised)</a></li>
+<li><a href="#3-virtual-addressing" id="toc-3-virtual-addressing">3.
+Virtual addressing</a></li>
+<li><a href="#4-firmware-layering-firmwarefirmwareino" id="toc-4-firmware-layering-firmwarefirmwareino">4. Firmware layering
+(<code>Firmware/Firmware.ino</code>)</a>
+<ul>
+<li><a href="#41-hardwarejson-and-the-board-hardware-table" id="toc-41-hardwarejson-and-the-board-hardware-table">4.1
+<code>hardware.json</code> and the board hardware table</a></li>
+<li><a href="#42-boot-time-hardware-bring-up-data-driven--replaces-the-earlier-c-does-it-design" id="toc-42-boot-time-hardware-bring-up-data-driven--replaces-the-earlier-c-does-it-design">4.2
+Boot-time hardware bring-up (data-driven — replaces the earlier &quot;C# does
+it&quot; design)</a></li>
+<li><a href="#43-firmware-protocol" id="toc-43-firmware-protocol">4.3
+Firmware protocol</a></li>
+</ul></li>
+<li><a href="#5-eeprom-layout-phase-1-new--unrelated-to-old-region16" id="toc-5-eeprom-layout-phase-1-new--unrelated-to-old-region16">5.
+EEPROM layout (Phase 1, new — unrelated to old Region1–6)</a>
+<ul>
+<li><a href="#51-fixed-board-facts-dreieskive-status-led" id="toc-51-fixed-board-facts-dreieskive-status-led">5.1 Fixed board
+facts (dreieskive, status LED)</a></li>
+<li><a href="#52-fade-config" id="toc-52-fade-config">5.2 Fade
+config</a></li>
+<li><a href="#53-svb-switch-table" id="toc-53-svb-switch-table">5.3 SVB
+switch table</a></li>
+<li><a href="#54-board-hardware-table" id="toc-54-board-hardware-table">5.4 Board hardware table</a></li>
+<li><a href="#55-switch-table" id="toc-55-switch-table">5.5 Switch
+table</a></li>
+</ul></li>
+<li><a href="#6-drammenmjkconfig-layering-c" id="toc-6-drammenmjkconfig-layering-c">6. DrammenMJKConfig layering
+(C#)</a>
+<ul>
+<li><a href="#61-boardconfig--phase-1-hardcoded-values" id="toc-61-boardconfig--phase-1-hardcoded-values">6.1
+<code>BoardConfig</code> — Phase 1 hardcoded values</a></li>
+<li><a href="#62-command-1--motor-scan-phase-1-scope" id="toc-62-command-1--motor-scan-phase-1-scope">6.2 Command 1 — Motor
+scan (Phase 1 scope)</a>
+<ul>
+<li><a href="#621-discovery-algorithm" id="toc-621-discovery-algorithm">6.2.1 Discovery algorithm</a></li>
+</ul></li>
+<li><a href="#63-system-configuration-persistence-systemconfigjson" id="toc-63-system-configuration-persistence-systemconfigjson">6.3 System
+configuration persistence (<code>SystemConfig.json</code>)</a></li>
+<li><a href="#64-command-mode-new-top-level-mode-commandsession" id="toc-64-command-mode-new-top-level-mode-commandsession">6.4 Command
+mode (new top-level mode, <code>CommandSession</code>)</a></li>
+</ul></li>
+<li><a href="#7-runtime--production-behavior-design-note-not-phase-1-scope" id="toc-7-runtime--production-behavior-design-note-not-phase-1-scope">7.
+Runtime / production behavior (design note, not Phase 1 scope)</a></li>
+<li><a href="#8-signal-lamp-logic-out-of-scope" id="toc-8-signal-lamp-logic-out-of-scope">8. Signal lamp logic (out of
+scope)</a></li>
+<li><a href="#9-task-order" id="toc-9-task-order">9. Task order</a></li>
+<li><a href="#10-explicitly-deferred-not-phase-1" id="toc-10-explicitly-deferred-not-phase-1">10. Explicitly deferred (not
+Phase 1)</a></li>
+</ul>
+</nav>
+<p>Implements the Phase 1 scope defined in <code>PlanExtended.md</code>.
+This document is the concrete build plan: code layering, protocol,
+EEPROM layout and task order.</p>
+<h1 id="1-relationship-to-other-docs">1. Relationship to other docs</h1>
+<ol type="1">
+<li><code>PlanExtended.md</code> is the source of truth for scope and
+hardware facts. This file only turns it into an implementation
+plan.</li>
+<li><code>PlanExtended.md</code> describes a <strong>new, bigger
+architecture</strong> (SVB + SCB boards, numbered switches, 4 I2C buses
+via a mux) that supersedes the older letter-based Penser (A–Z) extension
+of the original DualSignal lamp controller described in
+<code>SPECS.md</code> / <code>PLAN_PensControl.md</code> /
+<code>PLAN_Refactor.md</code>.</li>
+<li><code>Firmware_FirstAttempt/Firmware.ino</code> is an implementation
+of that <strong>older</strong> Pens-letter system
+(<code>MF</code>/<code>MS</code>/<code>FW</code>/<code>SW</code>/<code>SCA</code>,
+EEPROM Region1–6, Pens A–Z). Per <code>PlanExtended.md</code>: &quot;we will
+not reuse this&quot;. It&#39;s still useful as a reference for MCP23017 driver
+code style and pin-encoding tricks, but the command protocol and EEPROM
+layout below are new and unrelated to Region1–6.</li>
+<li><code>Simulator/Simulator.ino</code> is the copy source for
+<code>Firmware/</code>. We keep its <strong>transport plumbing</strong>
+(line reader, capture-mode-safe response format, <code>!</code>-prefixed
+status lines) and its <strong>EEPROM primitive commands</strong>
+(<code>PING</code>/<code>SI</code>/<code>ER</code>/<code>EW</code>/<code>EC</code>/<code>RST</code>),
+and discard the simulated-Pens business logic entirely.</li>
+</ol>
+<h1 id="2-guiding-architectural-decision-revised">2. Guiding
+architectural decision (revised)</h1>
+<p><code>PLAN_Refactor.md</code>&#39;s &quot;config logic lives in C#&quot; rule
+applies to <strong>config-time, interactive</strong> logic — scan loops,
+operator prompts, &quot;which one moved?&quot; bookkeeping. It does
+<strong>not</strong> mean the PC is the runtime brain: in production
+there is no PC attached. The Arduino (CB) must be able to power up and
+run the layout entirely on its own, driven by:</p>
+<ol type="1">
+<li>its own downloaded EEPROM config (built once, during config
+sessions), and</li>
+<li>hardware events on the buses — an SVB&#39;s panel switch changing state,
+later (Phase 2+) triggering the corresponding SCB motor, all inside the
+firmware.</li>
+</ol>
+<p>So the split is:</p>
+<table>
+<thead>
+<tr>
+<th>Lives in C# (<code>DrammenMJKConfig</code>)</th>
+<th>Lives in firmware (<code>Firmware.ino</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Editing <code>hardware.json</code> (board types × site board
+inventory) and <code>SystemConfig.json</code></td>
+<td>Applying the uploaded board hardware table (IODIR/GPPU per board) at
+boot and live on upload</td>
+</tr>
+<tr>
+<td>Interactive discovery UX: motor scan prompts, &quot;which switch moved?&quot;,
+Rett/Avvik confirmation</td>
+<td>The switch table itself (slot → board + motor bit + polarity +
+feedback bits), read at runtime</td>
+</tr>
+<tr>
+<td>Human-friendly naming: SVB name/number ↔︎ switch number ↔︎ switch
+slot</td>
+<td>Resolving &quot;drive switch N&quot; / &quot;read switch N&quot; from that table,
+without needing a PC</td>
+</tr>
+<tr>
+<td>Building/uploading both tables during config</td>
+<td>—</td>
+</tr>
+<tr>
+<td>—</td>
+<td>(Later) reacting autonomously to SVB switch-change events, same
+table, same resolver</td>
+</tr>
+<tr>
+<td>—</td>
+<td>(Later) signal-lamp PWM/dimming logic, native firmware, not
+decomposed to C# — see <a href="#signal-lamp-logic-out-of-scope">Signal
+lamp logic</a></td>
+</tr>
+</tbody>
+</table>
+<p>Practically, this means the wire protocol has two tiers:</p>
+<ol type="1">
+<li><strong>Raw discovery primitives</strong>
+(<code>MDIR</code>/<code>MPU</code>/<code>MW</code>/<code>MR</code>/<code>MPOLL</code>/<code>MBIT</code>)
+— take an explicit <code>(vaddr, port, bit)</code> because during Motor
+Scan that mapping is exactly what&#39;s <em>unknown</em> and being
+discovered. These are config-time-only.</li>
+<li><strong>Switch-level commands</strong>
+(<code>SW</code>/<code>SR</code>, new) — take only a switch
+<strong>slot</strong> number. No port, no bit, no vaddr. The firmware
+looks those up itself from the switch table already written into EEPROM
+by Motor Scan. This is what Command mode uses, and it&#39;s the same lookup
+the future autonomous runtime loop will use — so Command mode is
+effectively &quot;manually trigger the same resolver the SVB-event loop will
+call later,&quot; not a separate code path.</li>
+</ol>
+<hr />
+<h1 id="3-virtual-addressing">3. Virtual addressing</h1>
+<p><code>PlanExtended.md</code>&#39;s &quot;System description&quot; section gives the
+site&#39;s full address map and states the formula as &quot;Bus number * 20 +
+local address&quot;. The worked table underneath it is the authoritative
+data, and it&#39;s consistent with a multiplier of
+<strong><code>0x10</code></strong>, not <code>0x20</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Bus</th>
+<th>Boards</th>
+<th>Real address(es)</th>
+<th>Virtual address(es)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0 — Stillverk</td>
+<td>SVB1 LedAndSwitchesFossli, SVB2 LedAndSwitchesHavna</td>
+<td><code>0x20</code>,<code>0x21</code>,<code>0x22</code>,<code>0x23</code></td>
+<td>same (<code>0x20</code>–<code>0x23</code>)</td>
+</tr>
+<tr>
+<td>1 — Havna/Vallekilen</td>
+<td>Havna SCB, Vallekilen SCB, Vallekilen SVB</td>
+<td><code>0x20</code>,<code>0x21</code>,<code>0x22</code></td>
+<td><code>0x30</code>,<code>0x31</code>,<code>0x32</code>,<code>0x33</code></td>
+</tr>
+<tr>
+<td>2 — Fossli</td>
+<td>Fossli Høyre (FSCB), Fossli Venstre</td>
+<td><code>0x20</code>,<code>0x21</code></td>
+<td><code>0x40</code>,<code>0x41</code></td>
+</tr>
+<tr>
+<td>3 — Sidespor</td>
+<td>Sidespor</td>
+<td><code>0x20</code></td>
+<td><code>0x50</code></td>
+</tr>
+</tbody>
+</table>
+<p>(Vallekilen is two virtual addresses, <code>0x32</code> SCB +
+<code>0x33</code> SVB — not a single combined board as an earlier draft
+of <code>PlanExtended.md</code> implied.)</p>
+<p>Each real address diffs from its virtual address by exactly
+<code>bus * 0x10</code> (Bus1: <code>+0x10</code>, Bus2:
+<code>+0x20</code>, Bus3: <code>+0x30</code>). So:</p>
+<pre><code>virtual_address = bus_number * 0x10 + real_i2c_address        // real_i2c_address is always 0x20–0x27 (MCP23017)
+
+// decode (inverse), given real addresses are always in 0x20–0x2F:
+bus_number      = (virtual_address &gt;&gt; 4) - 2
+real_i2c_address = 0x20 | (virtual_address &amp; 0x0F)</code></pre>
+<p>This holds for every entry in the table above, including Bus 0 where
+the &quot;virtual == real&quot; statement falls out of the formula for free
+(<code>bus=0</code> adds nothing). It also holds for FSCB itself: Phase
+1&#39;s direct-wired address <code>0x20</code> <strong>is already a valid
+virtual address</strong> for <code>bus=0</code> — so Phase 1 doesn&#39;t
+need a special case, it&#39;s just the <code>bus=0</code> instance of the
+same scheme, and the value doesn&#39;t change when FSCB is later moved to
+Bus 2 (<code>0x40</code>) — only the <code>BoardConfig</code> entry&#39;s
+virtual address constant changes.</p>
+<p>Bus handling lives in the firmware&#39;s I2C layer, and only there: the
+raw discovery commands and the switch table both carry
+<code>vaddr</code>, never <code>bus</code>. The resolver decodes
+<code>bus</code>/<code>real_addr</code> from <code>vaddr</code> and
+selects the mux channel before issuing the transaction. Dispatch code
+never mentions <code>bus</code>.</p>
+<p><strong>No board-discovery/scan command exists or is wanted.</strong>
+Every board&#39;s virtual address is a known, fixed constant from the site
+map above — it&#39;s data in <code>BoardConfig</code>, not something
+firmware or the PC probes for. A board that doesn&#39;t answer on its known
+address means its I2C link is broken or it isn&#39;t wired in yet, not &quot;not
+found&quot;.</p>
+<hr />
+<h1 id="4-firmware-layering-firmwarefirmwareino">4. Firmware layering
+(<code>Firmware/Firmware.ino</code>)</h1>
+<pre><code>┌──────────────────────────────────────────────────────────────────┐
+│ 1. Serial transport (PSL)                                        │
+│    readLine(), dispatch(), OK/ERR/status(!) conventions          │
+│    — copied from Simulator.ino, simulation stripped              │
+├──────────────────────────────────────────────────────────────────┤
+│ 2. Command dispatch                                               │
+│    PING / SI / ER / EW / EC / RST        (local, unchanged)       │
+│    MDIR / MPU / MW / MR / MPOLL / MBIT   (raw, discovery-only)    │
+│    SW / SR                                (switch-table, operational)│
+│    HWU / HWD                              (board hw table, bulk) │
+│    SCU / SCD                    (switch/SVB-switch/dreieskive/LED, bulk)│
+├──────────────────────────────────────────────────────────────────┤
+│ 3a. Board hardware table (EEPROM-backed — see EEPROM layout)      │
+│    resolve_board_hw(vaddr) -&gt; {iodirA, iodirB, gppuA, gppuB}      │
+│    or NOT_CONFIGURED. Applied to every registered vaddr at boot,  │
+│    and immediately (live) whenever HWU stores a new table.        │
+│ 3b. Switch table (EEPROM-backed, generic schema)                  │
+│    resolve_switch(slot) -&gt; {motorVAddr, motorBit, polarity,       │
+│      feedbackVAddr, fbRettBit, fbAvvikBit}  or NOT_CONFIGURED     │
+│    motor/feedback vaddr independent — a 2-chip board&#39;s feedback   │
+│    can land on the other chip from its motor.                     │
+│    Used by SW/SR now; will be used by the autonomous SVB-event    │
+│    loop later (Phase 2+) — same function, no protocol change.     │
+├──────────────────────────────────────────────────────────────────┤
+│ 4. Virtual-address resolver (bus lives here, and only there)      │
+│    resolve_vaddr(vaddr) -&gt; { bus, real_addr }                     │
+│      bus       = (vaddr &gt;&gt; 4) - 2                                  │
+│      real_addr = 0x20 | (vaddr &amp; 0x0F)                             │
+│    i2c_select_bus(bus)                                             │
+│    Phase 1: bus is always 0 -&gt; select is a no-op                  │
+│              (no mux fitted; single direct bus)                    │
+│    Phase 2+: drives the I2C mux channel select                      │
+├──────────────────────────────────────────────────────────────────┤
+│ 5. Generic MCP23017 driver                                        │
+│    mcp_write_reg / mcp_read_reg / mcp_set_dir / mcp_set_pu        │
+│    Same 3 primitives as PLAN_Refactor.md&#39;s &quot;custom driver&quot;        │
+│    Reused unchanged by every future board type.                    │
+└──────────────────────────────────────────────────────────────────┘</code></pre>
+<p>There is now <strong>no compiled-in board-specific code at
+all</strong>, not even the SCB port template — layers 3a/3b are both
+generic table interpreters over EEPROM data. That&#39;s an improvement on
+the previous draft, which still hardcoded FSCB&#39;s port setup directly in
+firmware C++ (recompile+reflash needed for any port-role change). Now
+it&#39;s a small uploaded table, exactly the same shape/spirit as the switch
+table.</p>
+<h2 id="41-hardwarejson-and-the-board-hardware-table">4.1
+<code>hardware.json</code> and the board hardware table</h2>
+<p>Corrected from an earlier whole-port draft: MCP23017&#39;s
+<code>IODIR</code>/<code>GPPU</code> registers are genuinely per-bit,
+and <code>PlanExtended.md</code>&#39;s &quot;Hardware configuration&quot; section
+confirms boards actually mix input and output <em>within</em> one port —
+an SVB&#39;s LED-output port can have one bit repurposed as a motor output
+on the Vallekilen combined board, for instance. A whole-port
+<code>{direction, pullup}</code> can&#39;t express that, so each port is an
+<strong>8-element array</strong>, index 0 = bit 0 .. index 7 = bit 7,
+each element one of:</p>
+<ol type="1">
+<li><code>&quot;out&quot;</code> — output</li>
+<li><code>&quot;in&quot;</code> — input, no pull-up</li>
+<li><code>&quot;in-pu&quot;</code> — input, internal pull-up enabled</li>
+</ol>
+<p>No shared type templates — an earlier draft had a
+<code>boardTypes</code> indirection (&quot;SCB&quot; boards all inherit one port
+layout), which turns out not to fit this system:
+<code>PlanExtended.md</code>&#39;s site map has 5 SCBs and 3 SVBs, and each
+one has <em>its own</em> input/output configuration — there&#39;s no common
+template to actually share, so the indirection was pure overhead with
+nothing behind it. Every board just declares its own ports directly.</p>
+<p><code>boards</code> is a plain <strong>array</strong>, one entry per
+physical board, matching <code>PlanExtended.md</code>&#39;s site map. Each
+board has a <code>category</code> (<code>SCB</code> / <code>SVB</code> /
+<code>Combined</code>, per the doc&#39;s &quot;one combined stillverk and switch
+control board&quot;) and a <code>chips</code> array — <strong>1 or 2 MCP23017
+entries</strong>, each with its own <code>vaddr</code> and its own two
+8-element port arrays (index 0 = bit 0 .. index 7 = bit 7):</p>
+<ol type="1">
+<li><code>&quot;out&quot;</code> — output</li>
+<li><code>&quot;in&quot;</code> — input, no pull-up</li>
+<li><code>&quot;in-pu&quot;</code> — input, internal pull-up enabled</li>
+</ol>
+<div class="sourceCode" id="cb3"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;boards&quot;</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>      <span class="dt">&quot;name&quot;</span><span class="fu">:</span> <span class="st">&quot;Fossli Høyre (FCSBR)&quot;</span><span class="fu">,</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>      <span class="dt">&quot;category&quot;</span><span class="fu">:</span> <span class="st">&quot;SCB&quot;</span><span class="fu">,</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>      <span class="dt">&quot;chips&quot;</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>        <span class="fu">{</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>          <span class="dt">&quot;vaddr&quot;</span><span class="fu">:</span> <span class="st">&quot;0x20&quot;</span><span class="fu">,</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>          <span class="dt">&quot;portA&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;in-pu&quot;</span><span class="ot">,</span> <span class="st">&quot;in-pu&quot;</span><span class="ot">,</span> <span class="st">&quot;in-pu&quot;</span><span class="ot">,</span> <span class="st">&quot;in-pu&quot;</span><span class="ot">,</span> <span class="st">&quot;in-pu&quot;</span><span class="ot">,</span> <span class="st">&quot;in-pu&quot;</span><span class="ot">,</span> <span class="st">&quot;in-pu&quot;</span><span class="ot">,</span> <span class="st">&quot;in-pu&quot;</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>          <span class="dt">&quot;portB&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;out&quot;</span><span class="ot">,</span>   <span class="st">&quot;out&quot;</span><span class="ot">,</span>   <span class="st">&quot;out&quot;</span><span class="ot">,</span>   <span class="st">&quot;out&quot;</span><span class="ot">,</span>   <span class="st">&quot;out&quot;</span><span class="ot">,</span>   <span class="st">&quot;out&quot;</span><span class="ot">,</span>   <span class="st">&quot;out&quot;</span><span class="ot">,</span>   <span class="st">&quot;out&quot;</span><span class="ot">]</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>        <span class="fu">}</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>      <span class="ot">]</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    <span class="fu">}</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<p>(Renamed from FSCB to <code>FCSBR</code> —
+<code>PlanExtended.md</code> now distinguishes &quot;Fossli Switch Control
+Right Side Board&quot; from a left-side counterpart; see below.)</p>
+<p>Port A bits 0–7 all <code>in-pu</code> (the four feedback pairs),
+Port B bits 0–7 all <code>out</code> (0–3 motors, 4–5 dreieskive, 6
+spare, 7 status LED) — matches FCSBR&#39;s spec exactly, and happens to be
+uniform per port for this one board. A 2-chip board (e.g. SVB1
+<code>LedAndSwitchesFossli</code> at <code>0x20</code>
+<strong>and</strong> <code>0x21</code>) is just a <code>chips</code>
+array with two entries instead of one — same board, two independent port
+configurations, since each MCP23017 is wired however it&#39;s wired:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;name&quot;</span><span class="fu">:</span> <span class="st">&quot;LedAndSwitchesFossli&quot;</span><span class="fu">,</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;category&quot;</span><span class="fu">:</span> <span class="st">&quot;SVB&quot;</span><span class="fu">,</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;chips&quot;</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">&quot;vaddr&quot;</span><span class="fu">:</span> <span class="st">&quot;0x20&quot;</span><span class="fu">,</span> <span class="dt">&quot;portA&quot;</span><span class="fu">:</span> <span class="ot">[</span> <span class="er">/*</span> <span class="er">…</span> <span class="er">*/</span> <span class="ot">]</span><span class="fu">,</span> <span class="dt">&quot;portB&quot;</span><span class="fu">:</span> <span class="ot">[</span> <span class="er">/*</span> <span class="er">…</span> <span class="er">*/</span> <span class="ot">]</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span> <span class="dt">&quot;vaddr&quot;</span><span class="fu">:</span> <span class="st">&quot;0x21&quot;</span><span class="fu">,</span> <span class="dt">&quot;portA&quot;</span><span class="fu">:</span> <span class="ot">[</span> <span class="er">/*</span> <span class="er">…</span> <span class="er">*/</span> <span class="ot">]</span><span class="fu">,</span> <span class="dt">&quot;portB&quot;</span><span class="fu">:</span> <span class="ot">[</span> <span class="er">/*</span> <span class="er">…</span> <span class="er">*/</span> <span class="ot">]</span> <span class="fu">}</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<p><strong>Fourth enum value, <code>&quot;tbd&quot;</code></strong>: exists for
+exactly the situation <code>PlanExtended.md</code>&#39;s newly added FCSBL
+board (Fossli left side, <code>0x21</code>) was in briefly — its I/O
+<em>counts</em> were known (3 switch motors, 3 signal LEDs, 1 status
+LED, 6 feedback bits, 1 track-detect bit — 14 of 16 bits, so it fits one
+chip) before its exact bit <em>positions</em> were. <code>&quot;tbd&quot;</code>
+joins <code>&quot;out&quot;</code>/<code>&quot;in&quot;</code>/<code>&quot;in-pu&quot;</code> as a
+fourth legal per-bit value meaning &quot;not yet determined&quot;, and
+<code>HardwareConfigUpload</code> must refuse to include any chip with a
+<code>&quot;tbd&quot;</code> entry in an <code>HWU</code> upload — so a
+placeholder file can never reach real hardware while it&#39;s still
+incomplete. FCSBL&#39;s own layout is fully known now (its &quot;Port B config
+Left&quot;/&quot;Port A config Left&quot; spec), so its actual
+<code>hardware.json</code> entry doesn&#39;t use <code>&quot;tbd&quot;</code> any more
+— but the mechanism stays, for the next board that starts out partially
+specified:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;name&quot;</span><span class="fu">:</span> <span class="st">&quot;Fossli Venstre (FCSBL)&quot;</span><span class="fu">,</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;category&quot;</span><span class="fu">:</span> <span class="st">&quot;SCB&quot;</span><span class="fu">,</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;chips&quot;</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    <span class="fu">{</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>      <span class="dt">&quot;vaddr&quot;</span><span class="fu">:</span> <span class="st">&quot;0x21&quot;</span><span class="fu">,</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>      <span class="dt">&quot;portA&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;in-pu&quot;</span><span class="ot">,</span> <span class="st">&quot;in-pu&quot;</span><span class="ot">,</span> <span class="st">&quot;in-pu&quot;</span><span class="ot">,</span> <span class="st">&quot;in-pu&quot;</span><span class="ot">,</span> <span class="st">&quot;in-pu&quot;</span><span class="ot">,</span> <span class="st">&quot;in-pu&quot;</span><span class="ot">,</span> <span class="st">&quot;in-pu&quot;</span><span class="ot">,</span> <span class="st">&quot;in-pu&quot;</span><span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>      <span class="dt">&quot;portB&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;out&quot;</span><span class="ot">,</span>   <span class="st">&quot;out&quot;</span><span class="ot">,</span>   <span class="st">&quot;out&quot;</span><span class="ot">,</span>   <span class="st">&quot;out&quot;</span><span class="ot">,</span>   <span class="st">&quot;out&quot;</span><span class="ot">,</span>   <span class="st">&quot;out&quot;</span><span class="ot">,</span>   <span class="st">&quot;out&quot;</span><span class="ot">,</span>   <span class="st">&quot;out&quot;</span><span class="ot">]</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    <span class="fu">}</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<p>Converted from <code>PlanExtended.md</code>&#39;s literal wording, which
+mixes two numbering bases across the two ports — Port B given 1-based
+(pins 1–8), Port A given 0-based (pins 0–5, 7) — self-disambiguating
+since a 0-based range can&#39;t contain &quot;8&quot; and a 1-based range can&#39;t
+contain &quot;0&quot;. Port B pin <em>N</em> → bit <em>N−1</em>: bits 0–2 = the 3
+real switch motors, bits 4–6 = the 3 signal LEDs (Red/Green1/Green2,
+order still unknown), bit 7 = the connectivity warning LED. Port A pins
+used as-is: bits 0–5 = 3 feedback pairs (0-1/2-3/4-5, matching FCSBR&#39;s
+pairing convention), bit 7 = track detection.</p>
+<p>Of the 16 bits, 15 are actually connected to something and 1 (Port A
+bit 6) is not connected at all. Of those 15, 14 are the functionally
+meaningful ones just listed; the 15th (Port B bit 3) <strong>is</strong>
+wired — to the motor driver output stage, same as bits 0–2 — but has no
+switch attached to it, so it&#39;s connected yet functionally idle. Both
+spares still get a direction in <code>hardware.json</code>
+(<code>&quot;out&quot;</code> for bit 3, since it&#39;s genuinely wired as a motor
+output; <code>&quot;in-pu&quot;</code> for Port A bit 6, to avoid leaving a truly
+floating input) even though neither has a <code>SystemConfig.json</code>
+entry.</p>
+<p>Direction is now fully resolved for both boards, and turns out
+identical — Port A all <code>in-pu</code>, Port B all <code>out</code> —
+even though <code>PlanExtended.md</code> warned pin <em>assignments</em>
+would differ per board (&quot;commonality: all SCBs will have similar setup,
+but the pin assignments will differ&quot;). That statement held: which
+specific bit does what differs completely between FCSBR and FCSBL: only
+the port-level direction pattern happens to coincide.</p>
+<p>Actual file: <code>DrammenMJKConfig/hardware.json</code> — also
+carries a top-level <code>&quot;_todo&quot;</code> array (see <a href="#system-configuration-persistence-systemconfigjson">System
+configuration persistence</a> for the same convention applied to
+<code>SystemConfig.json</code>) recording what&#39;s still open: the
+numbering-base conversion above hasn&#39;t been independently verified
+against a schematic, and how FCSBL&#39;s signal-lamp dimming is actually
+achieved given MCP23017 GPIO has no native PWM.</p>
+<p><code>category</code> isn&#39;t used by firmware at all (it never sees
+<code>hardware.json</code>, only the flat resolved register table) —
+it&#39;s for C#, so logic like &quot;which boards are eligible targets for Motor
+Scan&quot; (<code>SCB</code> and <code>Combined</code>, never plain
+<code>SVB</code>) or &quot;which board carries this SVB&#39;s operator panel +
+indicator LEDs&quot; doesn&#39;t have to guess from port layout.</p>
+<p>The mixed-port exception <code>PlanExtended.md</code>&#39;s &quot;Switch
+drivers&quot; section already flags for plain SCBs (&quot;in some cases we have to
+use parts of Port A also for output&quot;) needs nothing special either —
+it&#39;s just a chip whose <code>portA</code> array has an
+<code>&quot;out&quot;</code> mixed in among the <code>&quot;in-pu&quot;</code> entries.
+Nothing about the schema distinguishes &quot;the common case&quot; from &quot;the
+exception&quot; anymore, since there turned out not to be a common case.</p>
+<p>C# flattens every board&#39;s every chip into one resolved row
+(<code>vaddr, iodirA, iodirB, gppuA, gppuB</code> — plain register
+bytes, one bit per array element: <code>&quot;out&quot;</code> → IODIR bit
+<code>0</code>, <code>&quot;in&quot;</code>/<code>&quot;in-pu&quot;</code> → IODIR bit
+<code>1</code>, <code>&quot;in-pu&quot;</code> → GPPU bit <code>1</code> else
+<code>0</code>) before uploading via <code>HWU</code> — one line per
+chip, regardless of which board it belongs to or how many chips that
+board has. Firmware never parses JSON, never sees <code>category</code>,
+<code>name</code>, or the board/chip nesting; it only ever sees the flat
+resolved table.</p>
+<p>Not scanned or discovered — unlike the switch table, this is
+<strong>declared</strong>, straight from known site facts (per <a href="#virtual-addressing">Virtual addressing</a>, no board-discovery
+happens anywhere in this system). Uploading it is a prerequisite for
+Motor Scan, not a product of it: Motor Scan assumes Port B is already
+output and Port A is already input+pullup on the board it&#39;s
+scanning.</p>
+<p><strong>What this file deliberately does <em>not</em> say</strong>:
+<code>PlanExtended.md</code>&#39;s new section also lists <em>purposes</em>
+per bit (motors, on-board LED, dimmed track signal LEDs, switch
+feedback, toggle/moment switches, track detection for SCBs; position
+LEDs, an occasional motor, signal indication, on/off and 3-position
+toggles, moment button for SVBs). None of that belongs in
+<code>hardware.json</code> — direction/pull-up is a fixed electrical
+fact of the board design, but <em>which specific bit drives which
+specific switch/LED/signal</em> is a per-site wiring fact, discovered by
+Motor Scan (or its future LED/switch/ signal counterparts) and stored in
+<code>SystemConfig.json</code>. <code>hardware.json</code> answers &quot;is
+this pin an input or output&quot;; <code>SystemConfig.json</code> answers
+&quot;what is this specific pin actually connected to here&quot;. Keeping purpose
+out of <code>hardware.json</code> is what keeps the boot-time bring-up
+routine fully generic — it only ever needs direction and pull-up, never
+purpose.</p>
+<h2 id="42-boot-time-hardware-bring-up-data-driven--replaces-the-earlier-c-does-it-design">4.2
+Boot-time hardware bring-up (data-driven — replaces the earlier &quot;C# does
+it&quot; design)</h2>
+<p>Turning off FSCB&#39;s &quot;no comms&quot; red LED (GPB7) was previously sketched
+as a C# startup step. That&#39;s wrong for the same reason as everything
+else here: it must work with no PC attached. It&#39;s firmware&#39;s
+<code>setup()</code>, driven entirely by the board hardware table
+uploaded via <code>HWU</code>:</p>
+<pre><code>for each configured entry in the board hardware table (BoardVAddr[i] != 0xFF):
+    MDIR(BoardVAddr[i], PORT_A, BoardIodirA[i])
+    MDIR(BoardVAddr[i], PORT_B, BoardIodirB[i])
+    MPU (BoardVAddr[i], PORT_A, BoardGppuA[i])
+    MPU (BoardVAddr[i], PORT_B, BoardGppuB[i])
+    MW  (BoardVAddr[i], PORT_A, 0x00)   // universal safe default: LEDs/inputs
+    MW  (BoardVAddr[i], PORT_B, 0x00)   // off, motors arbitrary-but-valid direction
+                                         // (safe for FSCB&#39;s one-pin-per-motor design —
+                                         // see PLAN_PensControl.md for why a two-pin
+                                         // H-bridge board would need a different default)</code></pre>
+<p>The same routine runs immediately after <code>HWU</code> finishes
+storing (so a freshly uploaded table takes effect without a reboot), and
+once at boot. On a completely fresh Arduino (board hardware table never
+uploaded), boot does nothing to any board — ports stay at the MCP23017&#39;s
+own power-on default (everything an input) until
+<code>hardware.json</code> is uploaded once. That&#39;s a safer default than
+the earlier hardcoded-template version, which assumed FSCB&#39;s specific
+setup unconditionally.</p>
+<h2 id="43-firmware-protocol">4.3 Firmware protocol</h2>
+<p>All addresses/values as 2-digit uppercase hex, same convention as the
+existing <code>ER</code>/<code>EW</code> commands. <code>port</code> is
+<code>A</code> or <code>B</code>. <code>vaddr</code> is the virtual
+address byte (see <a href="#virtual-addressing">Virtual addressing</a>).
+<code>slot</code> is a switch-table index (see <a href="#eeprom-layout">EEPROM layout</a>).</p>
+<p><strong>Raw discovery primitives</strong> — used only by Motor Scan,
+where the mapping is still unknown, and for bench debugging:</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Params</th>
+<th>Response</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MDIR</code></td>
+<td><code>&lt;vaddr&gt; &lt;port&gt; &lt;mask&gt;</code></td>
+<td><code>OK</code> / <code>ERR</code></td>
+<td>Set IODIR (bit=1 input, 0 output)</td>
+</tr>
+<tr>
+<td><code>MPU</code></td>
+<td><code>&lt;vaddr&gt; &lt;port&gt; &lt;mask&gt;</code></td>
+<td><code>OK</code> / <code>ERR</code></td>
+<td>Set GPPU pull-ups</td>
+</tr>
+<tr>
+<td><code>MW</code></td>
+<td><code>&lt;vaddr&gt; &lt;port&gt; &lt;val&gt;</code></td>
+<td><code>OK</code> / <code>ERR</code></td>
+<td>Write OLAT (drive outputs)</td>
+</tr>
+<tr>
+<td><code>MR</code></td>
+<td><code>&lt;vaddr&gt; &lt;port&gt;</code></td>
+<td><code>&lt;hex byte&gt;</code> / <code>ERR</code></td>
+<td>Read GPIO register</td>
+</tr>
+<tr>
+<td><code>MPOLL</code></td>
+<td><code>&lt;vaddr&gt; &lt;port&gt; &lt;baseline&gt; &lt;timeoutMs&gt;</code></td>
+<td><code>CHANGED &lt;hex&gt;</code> / <code>TIMEOUT</code></td>
+<td>Block locally, polling every ~5 ms, until the port value differs
+from <code>baseline</code> or the timeout elapses</td>
+</tr>
+<tr>
+<td><code>MBIT</code></td>
+<td><code>&lt;vaddr&gt; &lt;port&gt; &lt;bit&gt; &lt;val&gt;</code></td>
+<td><code>OK</code> / <code>ERR</code></td>
+<td>Read-modify-write a single OLAT bit (used during scan to fire one
+motor without disturbing others already found)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Switch-table commands</strong> — used by Command mode, and
+later by the autonomous runtime loop internally (no wire protocol
+involved at that point, just the same internal
+<code>resolve_switch()</code> call):</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Params</th>
+<th>Response</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SW</code></td>
+<td><code>&lt;slot&gt; &lt;R|A&gt; &lt;timeoutMs&gt;</code></td>
+<td><code>OK &lt;RETT|AVVIK|BETWEEN&gt;</code> / <code>TIMEOUT</code> /
+<code>ERR unconfigured</code></td>
+<td>Look up <code>slot</code>, drive its motor bit to the
+polarity-adjusted level for the requested position, then block polling
+its feedback pair (like <code>MPOLL</code>, internally) until it settles
+or times out</td>
+</tr>
+<tr>
+<td><code>SR</code></td>
+<td><code>&lt;slot&gt;</code></td>
+<td><code>RETT</code> / <code>AVVIK</code> / <code>BETWEEN</code> /
+<code>FAULT</code> / <code>ERR unconfigured</code></td>
+<td>Look up <code>slot</code>, read its feedback pair, decode via stored
+polarity</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Board hardware bulk transfer</strong> —
+<code>hardware.json</code> upload/download (see <a href="#hardwarejson-and-the-board-hardware-table">hardware.json and the
+board hardware table</a>). Uploading also (re)applies the table live,
+not just at next boot:</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Params</th>
+<th>Response</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>HWU</code></td>
+<td>—</td>
+<td><code>READY</code>, then per line <code>OK</code>/<code>ERR</code>,
+then <code>STORED</code> after <code>END</code>; then immediately
+applies every entry (as at boot)</td>
+<td>Upload: C# sends one line per board, <code>END</code> to finish</td>
+</tr>
+<tr>
+<td><code>HWD</code></td>
+<td>—</td>
+<td>one line per <strong>configured</strong> board, then
+<code>END</code></td>
+<td>Download: dump every board with <code>BoardVAddr != 0xFF</code></td>
+</tr>
+</tbody>
+</table>
+<p>Line format:
+<code>&lt;vaddr&gt; &lt;iodirAHex&gt; &lt;iodirBHex&gt; &lt;gppuAHex&gt; &lt;gppuBHex&gt;</code>.</p>
+<p><strong>System-config bulk transfer</strong> —
+<code>SystemConfig.json</code> backup/restore (see <a href="#system-configuration-persistence-systemconfigjson">System
+configuration persistence</a>), structured line protocol identical in
+shape to the existing <code>RMU</code>/<code>RMD</code> routing-matrix
+commands:</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Params</th>
+<th>Response</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SCU</code></td>
+<td>—</td>
+<td><code>READY</code>, then per line <code>OK</code>/<code>ERR</code>,
+then <code>STORED</code> after <code>END</code></td>
+<td>Upload: C# sends the switch-table, SVB-switch-table, dreieskive,
+status-LED and fade-config lines, <code>END</code> to finish</td>
+</tr>
+<tr>
+<td><code>SCD</code></td>
+<td>—</td>
+<td>all five record shapes, then <code>END</code></td>
+<td>Download: dump everything configured, across all five tables</td>
+</tr>
+</tbody>
+</table>
+<p>Each line starts with a one-letter tag so all five record shapes
+share one stream:</p>
+<table>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Format</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>S</code></td>
+<td><code>S &lt;slot&gt; &lt;motorVAddrHex&gt; &lt;motorBitHex&gt; &lt;polarityHex&gt; &lt;feedbackVAddrHex&gt; &lt;fbRettHex&gt; &lt;fbAvvikHex&gt;</code></td>
+<td>One switch-table slot</td>
+</tr>
+<tr>
+<td><code>P</code></td>
+<td><code>P &lt;slot&gt; &lt;vaddrHex&gt; &lt;bitPrimaryHex&gt; &lt;bitSecondaryHex&gt; &lt;targetIsDreieskiveHex&gt; &lt;targetSlotHex&gt;</code></td>
+<td>One SVB-switch-table slot (<code>bitSecondaryHex = FF</code> for a
+plain on/off switch; <code>targetSlotHex</code> ignored when
+<code>targetIsDreieskiveHex = 1</code>)</td>
+</tr>
+<tr>
+<td><code>D</code></td>
+<td><code>D &lt;motorVAddrHex&gt; &lt;pinBaseHex&gt; &lt;cwPolarityHex&gt;</code></td>
+<td>The dreieskive <strong>motor</strong> facts — always known for FSCB
+in Phase 1</td>
+</tr>
+<tr>
+<td><code>L</code></td>
+<td><code>L &lt;vaddrHex&gt; &lt;bitHex&gt;</code></td>
+<td>The status-LED fixed facts</td>
+</tr>
+<tr>
+<td><code>F</code></td>
+<td><code>F &lt;fadeMsHex4&gt; &lt;fadeStepsHex&gt; &lt;pwmPeriodUsHex4&gt;</code></td>
+<td>Fade config — the only 16-bit fields on this wire
+(<code>fadeMsHex4</code>/<code>pwmPeriodUsHex4</code> are 4 hex digits,
+not 2, since <code>1000</code> doesn&#39;t fit one byte)</td>
+</tr>
+</tbody>
+</table>
+<p><code>signals</code>/<code>trackDetection</code> (in
+<code>SystemConfig.json</code> already, see below) don&#39;t have EEPROM
+regions or wire-line tags yet — a gap, not a deliberate omission, since
+neither has functional firmware use yet (FCSBL isn&#39;t built). Worth
+closing before FCSBL work actually starts, not before.</p>
+<p>Same style as the routing matrix&#39;s <code>N RR AA ...</code> lines —
+hex bytes, space-separated.</p>
+<p><code>SW</code>/<code>SR</code> never mention port or bit — that&#39;s
+the whole point. C# only ever needs to know a slot number (which it gets
+from its own SVB-name/switch-number → slot lookup in
+<code>BoardConfig</code>, see below) and
+<code>R</code>/<code>A</code>.</p>
+<hr />
+<h1 id="5-eeprom-layout-phase-1-new--unrelated-to-old-region16">5.
+EEPROM layout (Phase 1, new — unrelated to old Region1–6)</h1>
+<p>Two flat, board-agnostic tables, both parallel byte arrays, both
+applying the same &quot;cheap headroom now beats a schema-breaking resize
+later&quot; reasoning — plus a handful of singleton facts that don&#39;t need a
+table at all.</p>
+<h2 id="51-fixed-board-facts-dreieskive-status-led">5.1 Fixed board
+facts (dreieskive, status LED)</h2>
+<p>Not part of the switch table — these aren&#39;t discovered per-slot data,
+they&#39;re declared, board-specific facts straight from
+<code>PlanExtended.md</code>&#39;s FSCB spec (Port B bits 4–5 = dreieskive,
+bit 7 = status LED). Still EEPROM-backed like everything else &quot;the
+system needs to run standalone&quot; — just two bytes each, no array needed
+since each board has at most one of each:</p>
+<table>
+<thead>
+<tr>
+<th>Address</th>
+<th>Content</th>
+<th>Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x02</code></td>
+<td><code>DreieskiveVAddr</code> — <code>0xFF</code> = not
+configured</td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>0x03</code></td>
+<td><code>DreieskiveMotorPinBase</code> — lower of the 2-bit pair (4,
+per FSCB); upper is always base+1</td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>0x04</code></td>
+<td><code>DreieskiveCwPolarity</code> — <code>0xFF</code> = not yet
+determined; <code>0</code>/<code>1</code> once set</td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>0x05</code></td>
+<td><code>StatusLedVAddr</code></td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>0x06</code></td>
+<td><code>StatusLedBit</code></td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+<p>This is the <strong>motor</strong> side of the dreieskive only (FSCB,
+bits 4–5 — a fixed board fact, known now).
+<code>DreieskiveCwPolarity</code> stays <code>0xFF</code> through Phase
+1: resolving it needs the operator&#39;s physical control switch to already
+be mapped, which is the SVB switch table below — not something Phase 1
+can determine on its own with no SVB present.</p>
+<p><code>DreieskiveVAddr</code>/<code>DreieskiveMotorPinBase</code> are
+declared, not scanned — written from <code>BoardConfig</code>&#39;s known
+constants (FSCB&#39;s fixed <code>(4,5)</code>) at the start of a Motor Scan
+session, no operator interaction needed.</p>
+<h2 id="52-fade-config">5.2 Fade config</h2>
+<p>Also singleton facts, but a different kind from the ones above: not
+board wiring at all, just the fade loop&#39;s timing parameters (see <a href="#signal-lamp-logic-out-of-scope">Signal lamp logic</a>) — fixed,
+identical for every fade that ever runs, ported from the original
+<code>SignalLys_2X_Momentbrytere.ino</code>&#39;s <code>static const</code>
+values but now genuinely editable config rather than compiled-in
+constants:</p>
+<table>
+<thead>
+<tr>
+<th>Address</th>
+<th>Content</th>
+<th>Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x07</code>–<code>0x08</code></td>
+<td><code>FadeMs</code> (uint16) — total fade duration;
+<code>1000</code> ported from the original</td>
+<td>2</td>
+</tr>
+<tr>
+<td><code>0x09</code></td>
+<td><code>FadeSteps</code> (uint8) — linear step count; <code>60</code>
+ported from the original</td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>0x0A</code>–<code>0x0B</code></td>
+<td><code>PwmPeriodUs</code> (uint16) — software-PWM carrier period;
+<code>1000</code> ported from the original</td>
+<td>2</td>
+</tr>
+</tbody>
+</table>
+<p>Read once by the fade loop at the start of each fade (not re-read per
+step — these don&#39;t change during a fade, only between config uploads).
+Populated via <code>SystemConfigSession</code>/<code>SCU</code>, same as
+everything else in <code>SystemConfig.json</code> — not something Motor
+Scan or any discovery flow touches, since there&#39;s nothing to discover:
+the values are simply declared, and stay at the ported defaults until
+someone deliberately retunes the dimming.</p>
+<h2 id="53-svb-switch-table">5.3 SVB switch table</h2>
+<p>A genuinely different concept from the switch table above, so it gets
+its own table rather than being folded into switch or dreieskive
+records: the switch table describes <strong>SCB</strong> wiring (a motor
++ its feedback, discovered by Motor Scan). This table describes
+<strong>SVB</strong> wiring — the operator&#39;s physical panel switches,
+each one assigned to control exactly one target (almost always a
+specific switch&#39;s Rett/Avvik position; the dreieskive&#39;s 3-position
+toggle is the one exception). Different board, different direction
+(input, not output), different discovery process (Phase 2&#39;s Command 2/D
+equivalent, not Motor Scan) — mixing it into the switch table would
+conflate two unrelated wiring facts just because they both eventually
+relate to &quot;the same switch.&quot;</p>
+<p>Indexed by <code>svbSwitchSlot</code> (32 capacity, same &quot;cheap
+headroom&quot; reasoning as the switch table).</p>
+<table>
+<thead>
+<tr>
+<th>Address</th>
+<th>Content</th>
+<th>Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x120</code>–<code>0x13F</code></td>
+<td><code>SvbSwVAddr[32]</code> — SVB chip this operator switch lives
+on; <code>0xFF</code> = unconfigured</td>
+<td>32</td>
+</tr>
+<tr>
+<td><code>0x140</code>–<code>0x15F</code></td>
+<td><code>SvbSwBitPrimary[32]</code> — bit 0–7</td>
+<td>32</td>
+</tr>
+<tr>
+<td><code>0x160</code>–<code>0x17F</code></td>
+<td><code>SvbSwBitSecondary[32]</code> — bit 0–7, or <code>0xFF</code> =
+single-bit switch (the common case — a plain on/off panel switch has
+only one bit)</td>
+<td>32</td>
+</tr>
+<tr>
+<td><code>0x180</code>–<code>0x19F</code></td>
+<td><code>SvbSwKind[32]</code> — <code>0</code> = pens switch (drives
+<code>TargetSlot</code>); <code>1</code> = the dreieskive&#39;s on-off-on
+toggle (<code>BitPrimary</code>=CW, <code>BitSecondary</code>=CCW);
+<code>2</code> = the green-request push button. Was
+<code>SvbSwTargetIsDreieskive</code> (0/1)</td>
+<td>32</td>
+</tr>
+<tr>
+<td><code>0x1A0</code>–<code>0x1BF</code></td>
+<td><code>SvbSwTargetSlot[32]</code> — which switch-table
+<code>slot</code> this panel switch drives, when
+<code>Kind = 0</code></td>
+<td>32</td>
+</tr>
+<tr>
+<td><code>0x240</code>–<code>0x25F</code></td>
+<td><code>SvbSwPort[32]</code> — <code>0</code> = port A, <code>1</code>
+= port B</td>
+<td>32</td>
+</tr>
+<tr>
+<td><code>0x260</code>–<code>0x27F</code></td>
+<td><code>SvbSwPolarity[32]</code> — input level that means the panel
+switch is at Rett (pens only, <code>0xFF</code> otherwise)</td>
+<td>32</td>
+</tr>
+</tbody>
+</table>
+<p>An entry is &quot;configured&quot; iff <code>SvbSwVAddr[slot] != 0xFF</code>.
+Populated by Config → <code>5</code> (Panel switch scan). Wire:
+<code>P &lt;slot&gt; &lt;vaddr&gt; &lt;port&gt; &lt;bitPri&gt; &lt;bitSec&gt; &lt;kind&gt; &lt;targetSlot&gt; &lt;pol&gt;</code>.</p>
+<p><strong>SVB panel LEDs</strong> (48 capacity, populated by Config →
+<code>4</code>, Panel LED scan):</p>
+<table>
+<thead>
+<tr>
+<th>Address</th>
+<th>Content</th>
+<th>Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x280</code>–<code>0x2AF</code></td>
+<td><code>PanelLedVAddr[48]</code> — <code>0xFF</code> = unused
+entry</td>
+<td>48</td>
+</tr>
+<tr>
+<td><code>0x2B0</code>–<code>0x2DF</code></td>
+<td><code>PanelLedPortBit[48]</code> — `bit</td>
+<td>(isPortB &lt;&lt; 3)`</td>
+</tr>
+<tr>
+<td><code>0x2E0</code>–<code>0x30F</code></td>
+<td><code>PanelLedTarget[48]</code> — switch-table <code>slot</code>
+(pens), or <code>0xFF</code> = the panel&#39;s signal lamp</td>
+<td>48</td>
+</tr>
+<tr>
+<td><code>0x310</code>–<code>0x33F</code></td>
+<td><code>PanelLedRole[48]</code> — <code>0</code> Rett, <code>1</code>
+Avvik (pens); <code>2</code> Red, <code>3</code> Green1, <code>4</code>
+Green2 (signal)</td>
+<td>48</td>
+</tr>
+</tbody>
+</table>
+<p>Wire: <code>Z</code> clears the table, then
+<code>Q &lt;idx&gt; &lt;vaddr&gt; &lt;port&gt; &lt;bit&gt; &lt;targetSlot&gt; &lt;role&gt;</code>
+per LED. Stored only — the runtime that lights panel LEDs from switch
+feedback, and the green-request algorithm, are not built yet.</p>
+<h2 id="54-board-hardware-table">5.4 Board hardware table</h2>
+<p>Indexed by board slot (<strong>16</strong> capacity — plenty; the
+whole eventual system per <code>PlanExtended.md</code>&#39;s site map has ~8
+boards total). Populated by <code>HWU</code> from
+<code>hardware.json</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Address</th>
+<th>Content</th>
+<th>Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0xB0</code>–<code>0xBF</code></td>
+<td><code>BoardVAddr[16]</code> — <code>0xFF</code> = unconfigured
+slot</td>
+<td>16</td>
+</tr>
+<tr>
+<td><code>0xC0</code>–<code>0xCF</code></td>
+<td><code>BoardIodirA[16]</code></td>
+<td>16</td>
+</tr>
+<tr>
+<td><code>0xD0</code>–<code>0xDF</code></td>
+<td><code>BoardIodirB[16]</code></td>
+<td>16</td>
+</tr>
+<tr>
+<td><code>0xE0</code>–<code>0xEF</code></td>
+<td><code>BoardGppuA[16]</code></td>
+<td>16</td>
+</tr>
+<tr>
+<td><code>0xF0</code>–<code>0xFF</code></td>
+<td><code>BoardGppuB[16]</code></td>
+<td>16</td>
+</tr>
+</tbody>
+</table>
+<h2 id="55-switch-table">5.5 Switch table</h2>
+<p>Indexed by switch <code>slot</code>. Sized for <strong>32
+slots</strong> now (only 4 populated in Phase 1) rather than exactly 4 —
+at 6 bytes/slot this costs 192 bytes out of 1024, cheap enough to avoid
+a schema-breaking resize the moment a second board&#39;s switches get
+configured in Phase 2. Populated by <code>SCU</code>/Motor Scan.</p>
+<table>
+<thead>
+<tr>
+<th>Address</th>
+<th>Content</th>
+<th>Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0x01</code></td>
+<td>Magic byte (<code>0xA5</code>)</td>
+<td>1</td>
+</tr>
+<tr>
+<td><code>0x10</code>–<code>0x2F</code></td>
+<td><code>SlotMotorVAddr[32]</code> — board this slot&#39;s motor lives on;
+<code>0xFF</code> = unconfigured</td>
+<td>32</td>
+</tr>
+<tr>
+<td><code>0x30</code>–<code>0x4F</code></td>
+<td><code>SlotMotorBit[32]</code> — bit 0–7 on that board&#39;s Port B</td>
+<td>32</td>
+</tr>
+<tr>
+<td><code>0x50</code>–<code>0x6F</code></td>
+<td><code>SlotPolarity[32]</code> — 0/1: which level = Rett</td>
+<td>32</td>
+</tr>
+<tr>
+<td><code>0x70</code>–<code>0x8F</code></td>
+<td><code>SlotFeedbackRettBit[32]</code> — bit 0–7 on Port A</td>
+<td>32</td>
+</tr>
+<tr>
+<td><code>0x90</code>–<code>0xAF</code></td>
+<td><code>SlotFeedbackAvvikBit[32]</code> — bit 0–7 on Port A</td>
+<td>32</td>
+</tr>
+<tr>
+<td><code>0x100</code>–<code>0x11F</code></td>
+<td><code>SlotFeedbackVAddr[32]</code> — board this slot&#39;s
+<strong>feedback</strong> lives on; independent of
+<code>SlotMotorVAddr</code></td>
+<td>32</td>
+</tr>
+</tbody>
+</table>
+<p>(EEPROM is 1024 bytes total — <code>0x120</code> is nowhere near the
+ceiling; this new region just goes after the board hardware table at
+<code>0xB0</code>–<code>0xFF</code> rather than disturbing any existing
+address.)</p>
+<p>A slot is &quot;configured&quot; iff <code>SlotMotorVAddr[slot] != 0xFF</code>.
+<strong>Motor and feedback vaddr are independent, not assumed
+equal</strong> — on a board with 2 MCP23017 chips, a switch&#39;s feedback
+pair can land on the <em>other</em> chip from its motor bit, so both
+need their own board reference. (For FSCB specifically — one chip —
+they&#39;re always the same value in practice, but the schema doesn&#39;t get to
+assume that generally.) Feedback is still assumed to live on Port A of
+whichever board <code>SlotFeedbackVAddr</code> names (matches
+<code>PlanExtended.md</code>&#39;s stated SCB convention); if some future
+board type breaks <em>that</em> assumption too, the schema gains a
+feedback-port byte then — not speculatively added now.</p>
+<p>Switch <strong>numbers/labels</strong> (<code>1</code>,
+<code>3</code>, <code>5/6</code>, <code>7</code>, and eventually SVB
+name/number) are <strong>not</strong> stored in EEPROM at all — they&#39;re
+purely a <code>DrammenMJKConfig</code>-side (<code>BoardConfig</code>)
+concern for operator display and for mapping &quot;which slot does the
+operator mean&quot; during Motor Scan / Command mode. Firmware only ever
+deals in slot numbers.</p>
+<p>Dreieskive stays a fixed compile-time constant (Port B bits 4–5), not
+part of the switch table, not scanned, not yet reachable from
+<code>SW</code>/<code>SR</code> — matches &quot;we should not try to find
+dreieskive, as that is preassigned now&quot;. Command mode for the dreieskive
+(3-state, not Rett/Avvik) is future scope.</p>
+<hr />
+<h1 id="6-drammenmjkconfig-layering-c">6. DrammenMJKConfig layering
+(C#)</h1>
+<pre><code>ArduinoConnection        — unchanged: serial I/O, ReadLoop, capture mode
+ArduinoDevice             — raw discovery wrappers: McpSetDirection/
+                             McpSetPullup/McpWritePort/McpReadPort/
+                             McpPollChange/McpSetBit (used by MotorScan only)
+                             + switch-table wrappers: DriveSwitch(slot, pos,
+                             timeoutMs) / ReadSwitch(slot)  (thin wrappers
+                             over SW/SR; used by CommandSession)
+                             + bulk transfer: SystemConfigUpload/Download
+                             (thin wrappers over SCU/SCD, same capture-mode
+                             shape as RoutingMatrixUploadStart/SendLine/Finish)
+                             + bulk transfer: HardwareConfigUpload/Download
+                             (thin wrappers over HWU/HWD, same shape again)
+HardwareConfig (new)      — `boards[]` (each with 1–2 `chips[]`) model read
+                             from `hardware.json`; flattens every chip into a
+                             `(vaddr, iodirA, iodirB, gppuA, gppuB)` row sent
+                             over `HWU`. Phase 1: one board (FSCB), one chip.
+                             Not discovered — declared straight from the
+                             known site board list.
+BoardConfig (new)         — SVB/switch-number ↔ slot mapping + display labels.
+                             Phase 1: one hardcoded SVB entry (&quot;Fossli&quot;,
+                             SVB 1) owning FSCB&#39;s 4 switches, slots 0–3,
+                             labels [&quot;1&quot;,&quot;3&quot;,&quot;5/6&quot;,&quot;7&quot;].
+                             This is also site configuration, not hardware —
+                             it&#39;s the site topology (which SVBs, which SCBs,
+                             which switch numbers) from PlanExtended.md&#39;s
+                             &quot;System description&quot;, just hardcoded for now.
+                             Phase 2+: belongs in SystemConfig.json alongside
+                             the switch-wiring data, not a separate file —
+                             both are per-site facts discovered/declared once
+                             and downloaded, without touching ConfigSession,
+                             CommandSession, or ArduinoDevice.
+ConfigSession              — Command 1 rewritten against BoardConfig + the
+                             raw Mcp* primitives (still needed — this is the
+                             discovery step that populates the switch table);
+                             + new `H` item wrapping HardwareConfigSession
+                             (upload/download hardware.json) — run before `1`,
+                             since Motor Scan assumes ports are already set up;
+                             + new `J` item wrapping SystemConfigSession
+                             (upload/download SystemConfig.json).
+HardwareConfigSession (new) — load hardware.json, expand via HardwareConfig,
+                             upload via HWU (which also applies it live); or
+                             HWD → save hardware.json.
+SystemConfigSession (new)  — mirrors RoutingMatrixSession: load SystemConfig.json
+                             → SCU, or SCD → save SystemConfig.json. Also
+                             called automatically from MotorScan after each
+                             slot is stored. Deliberately *not* called
+                             &quot;hardware&quot; — it holds discovered, per-site,
+                             changeable facts (which motor drives which
+                             switch, which feedback pins belong to it), not
+                             fixed per-board-type hardware facts. See
+                             [System configuration persistence](#system-configuration-persistence-systemconfigjson)
+                             for the hardware-vs-configuration distinction
+                             this naming is built on.
+CommandSession (new)       — new top-level mode (sibling of DebugSession /
+                             VerifySession); operates already-configured
+                             switches by SVB-name + switch-number label,
+                             resolved to a slot, via DriveSwitch/ReadSwitch —
+                             never touches Mcp*/port/bit directly.</code></pre>
+<h2 id="61-boardconfig--phase-1-hardcoded-values">6.1
+<code>BoardConfig</code> — Phase 1 hardcoded values</h2>
+<p>An SVB owns a <strong>list</strong> of SCB virtual addresses, not a
+single one — Phase 1 only populates one entry, but Fossli will have two
+(Høyre + Venstre) as soon as Phase 2 starts, and the scan algorithm
+below is written against the list from day one so that addition doesn&#39;t
+change the loop shape, only the data.</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>Svb <span class="op">=</span> <span class="st">&quot;Fossli&quot;</span> <span class="op">(</span>SVB <span class="dv">1</span><span class="op">),</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>Scbs <span class="op">=</span> <span class="op">[</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">{</span></span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>        Name <span class="op">=</span> <span class="st">&quot;Fossli Høyre (FSCB)&quot;</span><span class="op">,</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>        VirtualAddress <span class="op">=</span> <span class="bn">0x20</span><span class="op">,</span>          <span class="co">// bus 0, real addr 0x20 — becomes 0x40 once</span></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>                                         <span class="co">// FSCB is rewired to Bus 2 (see Virtual addressing)</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>        MotorBitRange <span class="op">=</span> <span class="dv">0</span><span class="op">..</span><span class="fu">3</span><span class="op">,</span>           <span class="co">// motor bits scanned on this SCB&#39;s Port B</span></span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>        Switches <span class="op">=</span> <span class="op">[</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>            <span class="op">(</span>Label<span class="op">:</span> <span class="st">&quot;1&quot;</span><span class="op">),</span></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>            <span class="op">(</span>Label<span class="op">:</span> <span class="st">&quot;3&quot;</span><span class="op">),</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>            <span class="op">(</span>Label<span class="op">:</span> <span class="st">&quot;5/6&quot;</span><span class="op">),</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>            <span class="op">(</span>Label<span class="op">:</span> <span class="st">&quot;7&quot;</span><span class="op">),</span></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a>        <span class="op">],</span></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>        DreieskivePins <span class="op">=</span> <span class="op">(</span><span class="dv">4</span><span class="op">,</span> <span class="dv">5</span><span class="op">),</span>        <span class="co">// pre-assigned, not scanned, not in the switch table</span></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>        StatusLedPin <span class="op">=</span> <span class="op">(</span>Port<span class="op">.</span><span class="fu">B</span><span class="op">,</span> <span class="dv">7</span><span class="op">),</span>     <span class="co">// informational only — firmware clears it at boot now</span></span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>    <span class="op">},</span></span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Phase 2: a second entry here for Fossli Venstre (VirtualAddress = 0x41, its own</span></span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>    <span class="co">// Switches list) is all that&#39;s needed to extend the scan/command flow to it.</span></span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a><span class="op">],</span></span></code></pre></div>
+<p>Slot numbers themselves are assigned sequentially across
+<code>Scbs</code> in order (SCB 0&#39;s switches get slots 0..N-1, the next
+SCB continues from N, etc.) — the flat slot index isn&#39;t stored in
+<code>BoardConfig</code>, it falls out of iteration order when
+<code>MotorScan</code> writes the table.</p>
+<p>Note the FSCB motor drive is <strong>one pin per switch</strong>, not
+the two-pin H-bridge pair used in <code>PLAN_PensControl.md</code>&#39;s
+SwitchMotors board — the 74HC14 inverter on FSCB produces the second
+H-bridge line in hardware. Confirmed by <code>PlanExtended.md</code>:
+&quot;Pin 0-3 controls the switch motors. High and Low indicate the two
+directions&quot; (single pin, not a pair) and &quot;74HC14 IC... irrelevant for
+the communication&quot;.</p>
+<p><code>ArduinoDevice</code> gets a matching helper so config entries
+can be written readably instead of as raw hex:
+<code>static byte VirtualAddress(int bus, byte realAddr) =&gt; (byte)(bus * 0x10 + realAddr)</code>.
+E.g. the future Fossli Høyre entry would read
+<code>VirtualAddress(bus: 2, realAddr: 0x20)</code> →
+<code>0x40</code>.</p>
+<h2 id="62-command-1--motor-scan-phase-1-scope">6.2 Command 1 — Motor
+scan (Phase 1 scope)</h2>
+<p>Per <code>PlanExtended.md</code>: only find/map the 4 switch motors +
+their feedback pairs and Rett/Avvik polarity. <strong>Do not scan for
+the dreieskive</strong> — its pins are fixed
+(<code>DreieskivePins</code>), and it&#39;s outside the scan loop entirely
+(see below — this also means Phase 1 doesn&#39;t need the old system&#39;s
+&quot;timeout = Dreieskive&quot; branch at all). &quot;Not scanned&quot; doesn&#39;t mean &quot;not
+configured&quot;, though: at the start of a Motor Scan session, before the
+switch loop runs, C# writes the dreieskive and status-LED facts
+(<code>D</code>/<code>L</code> lines, straight from
+<code>BoardConfig</code>&#39;s known constants) so
+<code>SystemConfig.json</code>/EEPROM fully describe the board from the
+first scan onward, not just its discovered switches. Also determine +
+store open/closed (Rett/Avvik) positions by commanding the motor and
+asking the operator, and let the operator assign the real-world switch
+number (<code>1</code>, <code>3</code>, <code>5/6</code>,
+<code>7</code>) to each discovered motor pin.</p>
+<h3 id="621-discovery-algorithm">6.2.1 Discovery algorithm</h3>
+<p>One fact fixes the shape of this: <strong>which motor bit maps to
+which feedback pair is exactly what&#39;s unknown</strong> going in — the
+pairs themselves (<code>0-1</code>, <code>2-3</code>, <code>4-5</code>,
+<code>6-7</code>) are fixed by wiring convention, but board assembly
+doesn&#39;t guarantee motor bit N drives the pair starting at bit N.</p>
+<p>What&#39;s <em>not</em> assumed (corrected from an earlier draft): that a
+motor&#39;s feedback pair lives on the same chip as the motor. On a board
+with 2 MCP23017 chips, feedback can land on either chip — so in general
+the scan needs to watch Port A on <strong>every chip belonging to the
+board being scanned</strong>, not just the motor&#39;s own chip, and record
+whichever one actually changed.</p>
+<p>Outer loop over the SVB&#39;s boards (1 entry in Phase 1: FSCB, 1 chip),
+for each board inner-looping over its chips&#39; motor bit ranges
+(<code>0..3</code> on FSCB&#39;s one chip in Phase 1 — dreieskive&#39;s
+<code>4..5</code> is never touched by this loop):</p>
+<pre><code>for each board in Svb.Boards:
+    chips = board.Chips                                          // 1 or 2 vaddrs
+
+    for each chip in chips:
+        for each motorBit in chip.MotorBitRange:
+            if motorBit already assigned -&gt; skip
+
+            baseline[c] = MR(c, PORT_A)  for each c in chips       // baseline on EVERY chip of the board
+            MBIT(chip.vaddr, PORT_B, motorBit, 0)                  // fire this motor only, polarity 0
+            (fbVaddr, result) = poll every c in chips&#39; Port A against baseline[c]
+                                 until ANY of them changes, or timeoutMs elapses
+
+            if no change on any chip:
+                report &quot;no feedback change — wiring problem?&quot; ; offer retry/skip
+                continue                                            // NOT &quot;this is the Dreieskive&quot;: that
+                                                                     // branch doesn&#39;t exist in Phase 1,
+                                                                     // Dreieskive&#39;s bits are never in this loop
+
+            diff = result.byte XOR baseline[fbVaddr]
+            assert exactly 2 bits set in diff, and they form one of the 4 known
+            adjacent pairs (0-1/2-3/4-5/6-7) — otherwise report an anomaly
+            (unexpected bits changed) and let the operator retry/abort
+
+            highBit = whichever of the pair&#39;s two bits is currently 1 in result.byte
+
+            prompt operator: &quot;which switch moved?&quot; -&gt; pick one of the still-unassigned
+            labels on this board (or 0=skip, Esc=abort) -&gt; slot = next free slot
+            prompt operator: &quot;is it now at R or A?&quot; -&gt; pos0
+
+            // record: bit value 0 on the motor = pos0; the pair bit that&#39;s high right
+            // now = pos0&#39;s feedback bit; the other pair bit = the opposite position
+            SlotPolarity[slot]          = (pos0 == Rett) ? 0 : 1
+            (SlotFeedbackRettBit or SlotFeedbackAvvikBit)[slot] = highBit   // whichever pos0 was
+            (the other one)[slot]                                = the pair&#39;s other bit
+
+            // verification move — not strictly required to fill the table (the pair
+            // structure already implies the second bit), but drives the opposite
+            // polarity and confirms the feedback pair actually flips as expected,
+            // catching wiring/mechanical faults at config time rather than later
+            MBIT(chip.vaddr, PORT_B, motorBit, 1)
+            confirm = poll fbVaddr&#39;s Port A against result.byte, timeoutMs
+            if confirm times out or doesn&#39;t land on the expected other bit:
+                report &quot;opposite position not confirmed&quot; ; offer retry
+
+            SlotMotorVAddr[slot]    = chip.vaddr
+            SlotMotorBit[slot]      = motorBit
+            SlotFeedbackVAddr[slot] = fbVaddr           // may differ from SlotMotorVAddr
+            write all six regions to EEPROM (ER/EW), mark motorBit + slot done</code></pre>
+<p><strong>Phase 1 caveat</strong>: &quot;poll every chip of the board
+simultaneously&quot; needs a multi-target capability <code>MPOLL</code>
+doesn&#39;t have (it watches exactly one <code>vaddr</code>/port/baseline).
+FSCB&#39;s board has exactly one chip, so Phase 1&#39;s own scan never actually
+needs to watch more than one — <code>fbVaddr</code> is always
+<code>chip.vaddr</code> in practice, and a single
+<code>MPOLL(chip.vaddr, PORT_A, baseline, timeoutMs)</code> suffices,
+same as the previous draft. The algorithm above is written for the
+general (2-chip) case because the <em>schema</em> now supports it
+(<code>SlotFeedbackVAddr</code> independent of
+<code>SlotMotorVAddr</code>), but actually implementing simultaneous
+multi-chip polling is deferred until a 2-chip board is actually being
+scanned — see <a href="#explicitly-deferred-not-phase-1">Explicitly
+deferred</a>.</p>
+<p>Each switch is scanned <strong>to completion</strong> (including the
+verification move) before the next one starts — motors are driven one at
+a time deliberately, so a feedback change on Port A can always be
+attributed to the motor bit that was just fired. Two motors settling
+concurrently on the same board would make the diff-pair detection
+ambiguous, since they&#39;d share the same Port A byte(s) — true whether the
+board has 1 or 2 chips.</p>
+<p>Updated from an earlier draft: the scan carries the motor&#39;s
+<code>(vaddr, motorBit)</code> through the loop as before, but feedback
+discovery is no longer assumed to stay on that same <code>vaddr</code> —
+it&#39;s whichever chip of the board actually changed, recorded separately
+as <code>SlotFeedbackVAddr</code>. Motor and feedback vaddr happen to be
+equal for every switch on FSCB (one chip, nothing else it could be), but
+the table no longer bakes that in as a rule.</p>
+<p>&quot;5/6&quot; is scanned and stored exactly like any other label — one motor
+bit, one feedback pair — since per the spec these two physical switches
+are driven and read together as a single unit. <strong>Open question for
+the user</strong>: confirm 5 and 6 really share one motor output and one
+feedback pair with no way to distinguish them electrically, since that&#39;s
+what determines whether this is just a display-label nuance or a real
+hardware constraint worth flagging back.</p>
+<p>Commands 2/3/4/M/D and the routing matrix stay out of the Phase 1
+menu — the existing <code>ConfigSession</code> menu should show only
+item <code>1</code> for now (per <code>PlanExtended.md</code>: &quot;For
+phase 1, we will only need to cover item 1&quot;). Leave the other menu
+entries commented out or behind a feature flag rather than deleted,
+since their logic (LED mapping, switch mapping) will very likely be
+reusable in Phase 2 once ported to the generic Mcp* primitives.</p>
+<h2 id="63-system-configuration-persistence-systemconfigjson">6.3 System
+configuration persistence (<code>SystemConfig.json</code>)</h2>
+<p><strong>Hardware vs. configuration, precisely</strong>: hardware is
+whatever is true for every board of a given <em>type</em>, fixed by its
+PCB/schematic, regardless of where it&#39;s installed — e.g. &quot;an SCB&#39;s Port
+B is output, Port A is input+pullup&quot;. Motor Scan never discovers that;
+it&#39;s a board-design constant (currently just hardcoded per Phase 1&#39;s
+single board type, see <a href="#explicitly-deferred-not-phase-1">Explicitly deferred</a>).
+Everything Motor Scan <em>does</em> discover — which motor bit drives
+which switch, which feedback pins belong to it, its Rett/Avvik polarity
+— depends on how <em>this specific installation&#39;s</em> cabinet got
+wired, and would differ on an otherwise-identical board wired up
+differently. That&#39;s <strong>configuration</strong>, not hardware, and so
+is <code>BoardConfig</code>&#39;s SVB/switch-number/label topology (Phase 1:
+hardcoded; Phase 2+: belongs in this same file, not compiled into
+C#).</p>
+<p>So the file is named <code>SystemConfig.json</code>, not
+<code>hardware.json</code> — same naming principle as before (match what
+the file actually is), corrected: what it holds is discovered/declared
+per-site configuration, not physical hardware facts. Same reasoning as
+why the LED routing matrix file is named for what <em>it</em> is
+(<code>FossliSwitchMatrix.json</code>, a routing matrix) rather than
+something generic.</p>
+<p>EEPROM is the only thing firmware reads at runtime, but it&#39;s a single
+point of failure — a reset, a chip swap, or a new Arduino would
+otherwise mean physically re-running Motor Scan (walking every switch
+motor by hand again) just to rediscover wiring that hasn&#39;t actually
+changed. <strong>The upload path exists specifically to avoid
+that</strong>: as long as the switch-table schema is unchanged (same
+regions/record layout — the common case by far, since it only breaks
+across a firmware upgrade that changes the EEPROM layout itself), the
+saved <code>SystemConfig.json</code> alone is enough to repopulate
+EEPROM. Re-scanning is only actually required when the physical wiring
+itself changed — not for a blank/replaced EEPROM or Arduino.</p>
+<ol type="1">
+<li><strong>Written automatically</strong>: after each slot is confirmed
+during Motor Scan (not just at the end — so an aborted scan still leaves
+a <code>SystemConfig.json</code> that matches whatever EEPROM actually
+has).</li>
+<li><strong><code>J</code> — new <code>ConfigSession</code> menu
+item</strong> (&quot;System config (upload/download SystemConfig.json)&quot;),
+alongside <code>1</code>, offering:
+<ol type="1">
+<li><strong>Download</strong>: <code>SCD</code> → read every configured
+slot back from EEPROM, write/overwrite <code>SystemConfig.json</code>.
+Useful to regenerate the file if it&#39;s ever missing or stale.</li>
+<li><strong>Upload</strong>: read <code>SystemConfig.json</code>, send
+<code>SCU</code> + one line per switch, <code>END</code> → restores
+EEPROM from a saved file, e.g. after an EEPROM/Arduino replacement, with
+no physical re-scan.</li>
+</ol></li>
+<li>EEPROM remains authoritative for what firmware actually runs against
+— <code>SystemConfig.json</code> is a mirror, not a second source of
+truth firmware ever reads from directly.</li>
+</ol>
+<p>Keyed by switch <strong>label</strong>, not raw slot number, so the
+file stays meaningful if slot numbering ever shifts (e.g. Region
+reshuffle, or Phase 2 inserting a second SCB&#39;s switches ahead of these
+in slot order). Nested under a <code>&quot;switches&quot;</code> section
+specifically so the file has room to grow a second top-level section
+later (Phase 2&#39;s <code>BoardConfig</code> topology — SVBs, SCBs, which
+switch numbers belong to which — also site configuration, so it belongs
+here too) without a breaking format change:</p>
+<p>Actual file: <code>DrammenMJKConfig/SystemConfig.json</code>. It
+carries a top-level <code>&quot;_todo&quot;</code> array — plain strings, not
+consumed by any code, just a place to record open questions directly in
+the file itself rather than losing them in chat history (JSON has no
+comment syntax, this is the pragmatic substitute):</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;_todo&quot;</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;FCSBL&#39;s switch labels are now known: 101, 2, 4 (matching the older letter-based system&#39;s Pens B, C, D at Fossli). Not yet in the switches section below -- that section means &#39;discovered wiring&#39;, and only the labels are known so far, not which of motor bits 0,1,2 is which. A Motor-Scan-style pass (fire each bit, ask the operator which switch moved) is what fills that in, same process as FCSBR; the physical facts needed to run that scan (motor bits 0,1,2 on vaddr 0x21; feedback pairs (0,1)/(2,3)/(4,5) on the same chip) are already known from hardware.json.&quot;</span><span class="ot">,</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;FCSBL drives one signal (3 lamps: Red, Green1, Green2) on Port B bits 4,5,6 -- range now known, but which specific bit is which color is not. The doc also says &#39;we have two of these, so they should be numbered&#39; -- Fossli has 2 signals station-wide (mirroring the original DualSignal&#39;s Signal A/B), but only one is confirmed to be on FCSBL. Where the second signal lives is not yet stated; only one signals entry is populated below.&quot;</span><span class="ot">,</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;Signal numbering is explicitly deferred in PlanExtended.md (&#39;The letters we use there is now converted to numbers. Will come back to that.&#39;) -- the signals section below stays structurally unconfigured even though the candidate bits are known.&quot;</span><span class="ot">,</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;Track detection is now known to be Port A bit 7 on 0x21 (below). Its polarity (which level = train present) still needs configuring -- same as the old DualSignal system&#39;s active-HIGH Train input, which was the one input that didn&#39;t follow the usual active-low convention.&quot;</span><span class="ot">,</span></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">&quot;fadeConfig values are the original SignalLys_2X_Momentbrytere.ino defaults (FadeMs=1000, FadeSteps=60, PwmPeriodUs=1000), ported as-is rather than recomputed. Unlike the original&#39;s hardcoded static const, these are now genuine config -- editable here without a firmware recompile -- but nobody has had a reason to change them yet, so they stay at the values already proven on the original hardware.&quot;</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a>  <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;site&quot;</span><span class="fu">:</span> <span class="st">&quot;Fossli&quot;</span><span class="fu">,</span></span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;svb&quot;</span><span class="fu">:</span> <span class="st">&quot;Fossli&quot;</span><span class="fu">,</span></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;switches&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;1&quot;</span><span class="fu">:</span>   <span class="fu">{</span> <span class="dt">&quot;motorVAddr&quot;</span><span class="fu">:</span> <span class="st">&quot;0x20&quot;</span><span class="fu">,</span> <span class="dt">&quot;motorBit&quot;</span><span class="fu">:</span> <span class="dv">0</span><span class="fu">,</span> <span class="dt">&quot;polarity&quot;</span><span class="fu">:</span> <span class="dv">0</span><span class="fu">,</span> <span class="dt">&quot;feedbackVAddr&quot;</span><span class="fu">:</span> <span class="st">&quot;0x20&quot;</span><span class="fu">,</span> <span class="dt">&quot;feedbackRettBit&quot;</span><span class="fu">:</span> <span class="dv">0</span><span class="fu">,</span> <span class="dt">&quot;feedbackAvvikBit&quot;</span><span class="fu">:</span> <span class="dv">1</span> <span class="fu">},</span></span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;3&quot;</span><span class="fu">:</span>   <span class="fu">{</span> <span class="dt">&quot;motorVAddr&quot;</span><span class="fu">:</span> <span class="st">&quot;0x20&quot;</span><span class="fu">,</span> <span class="dt">&quot;motorBit&quot;</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">,</span> <span class="dt">&quot;polarity&quot;</span><span class="fu">:</span> <span class="dv">1</span><span class="fu">,</span> <span class="dt">&quot;feedbackVAddr&quot;</span><span class="fu">:</span> <span class="st">&quot;0x20&quot;</span><span class="fu">,</span> <span class="dt">&quot;feedbackRettBit&quot;</span><span class="fu">:</span> <span class="dv">3</span><span class="fu">,</span> <span class="dt">&quot;feedbackAvvikBit&quot;</span><span class="fu">:</span> <span class="dv">2</span> <span class="fu">},</span></span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;5/6&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">&quot;motorVAddr&quot;</span><span class="fu">:</span> <span class="st">&quot;0x20&quot;</span><span class="fu">,</span> <span class="dt">&quot;motorBit&quot;</span><span class="fu">:</span> <span class="dv">2</span><span class="fu">,</span> <span class="dt">&quot;polarity&quot;</span><span class="fu">:</span> <span class="dv">0</span><span class="fu">,</span> <span class="dt">&quot;feedbackVAddr&quot;</span><span class="fu">:</span> <span class="st">&quot;0x20&quot;</span><span class="fu">,</span> <span class="dt">&quot;feedbackRettBit&quot;</span><span class="fu">:</span> <span class="dv">4</span><span class="fu">,</span> <span class="dt">&quot;feedbackAvvikBit&quot;</span><span class="fu">:</span> <span class="dv">5</span> <span class="fu">},</span></span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;7&quot;</span><span class="fu">:</span>   <span class="fu">{</span> <span class="dt">&quot;motorVAddr&quot;</span><span class="fu">:</span> <span class="st">&quot;0x20&quot;</span><span class="fu">,</span> <span class="dt">&quot;motorBit&quot;</span><span class="fu">:</span> <span class="dv">3</span><span class="fu">,</span> <span class="dt">&quot;polarity&quot;</span><span class="fu">:</span> <span class="dv">0</span><span class="fu">,</span> <span class="dt">&quot;feedbackVAddr&quot;</span><span class="fu">:</span> <span class="st">&quot;0x20&quot;</span><span class="fu">,</span> <span class="dt">&quot;feedbackRettBit&quot;</span><span class="fu">:</span> <span class="dv">6</span><span class="fu">,</span> <span class="dt">&quot;feedbackAvvikBit&quot;</span><span class="fu">:</span> <span class="dv">7</span> <span class="fu">}</span></span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;dreieskive&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;motorVAddr&quot;</span><span class="fu">:</span> <span class="st">&quot;0x20&quot;</span><span class="fu">,</span></span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;motorPinBase&quot;</span><span class="fu">:</span> <span class="dv">4</span><span class="fu">,</span></span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;cwPolarity&quot;</span><span class="fu">:</span> <span class="kw">null</span></span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;statusLed&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;vaddr&quot;</span><span class="fu">:</span> <span class="st">&quot;0x20&quot;</span><span class="fu">,</span></span>
+<span id="cb10-24"><a href="#cb10-24" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;bit&quot;</span><span class="fu">:</span> <span class="dv">7</span></span>
+<span id="cb10-25"><a href="#cb10-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb10-26"><a href="#cb10-26" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;svbSwitches&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb10-27"><a href="#cb10-27" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;1&quot;</span><span class="fu">:</span>          <span class="fu">{</span> <span class="dt">&quot;vaddr&quot;</span><span class="fu">:</span> <span class="kw">null</span><span class="fu">,</span> <span class="dt">&quot;bit&quot;</span><span class="fu">:</span> <span class="kw">null</span> <span class="fu">},</span></span>
+<span id="cb10-28"><a href="#cb10-28" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;3&quot;</span><span class="fu">:</span>          <span class="fu">{</span> <span class="dt">&quot;vaddr&quot;</span><span class="fu">:</span> <span class="kw">null</span><span class="fu">,</span> <span class="dt">&quot;bit&quot;</span><span class="fu">:</span> <span class="kw">null</span> <span class="fu">},</span></span>
+<span id="cb10-29"><a href="#cb10-29" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;5/6&quot;</span><span class="fu">:</span>        <span class="fu">{</span> <span class="dt">&quot;vaddr&quot;</span><span class="fu">:</span> <span class="kw">null</span><span class="fu">,</span> <span class="dt">&quot;bit&quot;</span><span class="fu">:</span> <span class="kw">null</span> <span class="fu">},</span></span>
+<span id="cb10-30"><a href="#cb10-30" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;7&quot;</span><span class="fu">:</span>          <span class="fu">{</span> <span class="dt">&quot;vaddr&quot;</span><span class="fu">:</span> <span class="kw">null</span><span class="fu">,</span> <span class="dt">&quot;bit&quot;</span><span class="fu">:</span> <span class="kw">null</span> <span class="fu">},</span></span>
+<span id="cb10-31"><a href="#cb10-31" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;dreieskive&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">&quot;vaddr&quot;</span><span class="fu">:</span> <span class="kw">null</span><span class="fu">,</span> <span class="dt">&quot;bitCw&quot;</span><span class="fu">:</span> <span class="kw">null</span><span class="fu">,</span> <span class="dt">&quot;bitCcw&quot;</span><span class="fu">:</span> <span class="kw">null</span> <span class="fu">}</span></span>
+<span id="cb10-32"><a href="#cb10-32" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb10-33"><a href="#cb10-33" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;signals&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb10-34"><a href="#cb10-34" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;1&quot;</span><span class="fu">:</span> <span class="fu">{</span> <span class="dt">&quot;vaddr&quot;</span><span class="fu">:</span> <span class="st">&quot;0x21&quot;</span><span class="fu">,</span> <span class="dt">&quot;redBit&quot;</span><span class="fu">:</span> <span class="kw">null</span><span class="fu">,</span> <span class="dt">&quot;green1Bit&quot;</span><span class="fu">:</span> <span class="kw">null</span><span class="fu">,</span> <span class="dt">&quot;green2Bit&quot;</span><span class="fu">:</span> <span class="kw">null</span> <span class="fu">}</span></span>
+<span id="cb10-35"><a href="#cb10-35" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb10-36"><a href="#cb10-36" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;trackDetection&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb10-37"><a href="#cb10-37" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;vaddr&quot;</span><span class="fu">:</span> <span class="st">&quot;0x21&quot;</span><span class="fu">,</span></span>
+<span id="cb10-38"><a href="#cb10-38" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;bit&quot;</span><span class="fu">:</span> <span class="dv">7</span><span class="fu">,</span></span>
+<span id="cb10-39"><a href="#cb10-39" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;activeHigh&quot;</span><span class="fu">:</span> <span class="kw">null</span></span>
+<span id="cb10-40"><a href="#cb10-40" aria-hidden="true" tabindex="-1"></a>  <span class="fu">},</span></span>
+<span id="cb10-41"><a href="#cb10-41" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;fadeConfig&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb10-42"><a href="#cb10-42" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;fadeMs&quot;</span><span class="fu">:</span> <span class="dv">1000</span><span class="fu">,</span></span>
+<span id="cb10-43"><a href="#cb10-43" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;fadeSteps&quot;</span><span class="fu">:</span> <span class="dv">60</span><span class="fu">,</span></span>
+<span id="cb10-44"><a href="#cb10-44" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;pwmPeriodUs&quot;</span><span class="fu">:</span> <span class="dv">1000</span></span>
+<span id="cb10-45"><a href="#cb10-45" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span></span>
+<span id="cb10-46"><a href="#cb10-46" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<p><code>motorVAddr</code>/<code>feedbackVAddr</code> (split from a
+single <code>vaddr</code> field — a switch&#39;s feedback can land on a
+different chip than its motor, on boards with 2 MCP23017s; see <a href="#discovery-algorithm">Discovery algorithm</a>) are deliberately
+just the address, not a board name: the name lives once, in
+<code>hardware.json</code> (cross-reference
+<code>boards[].chips[].vaddr</code> there), not duplicated here so the
+two files can&#39;t drift out of sync with each other. On FCSBR both fields
+are always <code>&quot;0x20&quot;</code> since it&#39;s a single-chip board — the
+split only matters once a 2-chip board&#39;s switches get scanned.</p>
+<p><code>statusLed</code> is a fixed FCSBR fact (Port B bit 7 per
+<code>PlanExtended.md</code>), not discovered — same category as the
+switches (&quot;what this pin is for&quot;, not direction/pull-up, so it belongs
+here rather than in <code>hardware.json</code>).</p>
+<p><code>dreieskive</code> here is the <strong>motor</strong> side only
+(FCSBR, bits 4–5, a fixed board fact, known now — mirroring the two-pin
+encoding <code>ArduinoDevice.cs</code>&#39;s older
+<code>Region5MotorPin</code>/<code>Pol</code> fields used for the same
+concept). <code>cwPolarity</code> stays <code>null</code> in Phase 1 —
+resolving it needs the matching entry in <code>svbSwitches</code> below
+to exist first.</p>
+<p><code>signals</code>/<code>trackDetection</code> are new sections,
+added straight from FCSBL&#39;s spec: FCSBL drives one signal
+(<code>redBit</code>/<code>green1Bit</code>/<code>green2Bit</code>, all
+still <code>null</code>) and reads a single track-detection bit whose
+active level isn&#39;t determined yet (<code>activeHigh: null</code>) — same
+shape reasoning as everything else here, wiring facts declared or
+discovered, never invented. Neither section models the <em>signal-lamp
+state machine itself</em> (Direction, PWM dimming, train-present timeout
+— see <a href="#signal-lamp-logic-out-of-scope">Signal lamp logic</a>) —
+that stays pure firmware logic with no config surface, exactly like the
+original DualSignal system, where only pin <em>assignment</em> was
+configurable, never the behavior.</p>
+<p><code>svbSwitches</code> is a genuinely separate concept from
+<code>switches</code>/<code>dreieskive</code> (matches the <a href="#svb-switch-table">SVB switch table</a> EEPROM split): every SVB
+panel switch is assigned to exactly one target — a switch&#39;s Rett/Avvik
+position (<code>bit</code>, single bit — a plain on/off toggle) or, for
+the one exception, the dreieskive&#39;s 3-position toggle
+(<code>bitCw</code>/<code>bitCcw</code>, two bits, per
+<code>PlanExtended.md</code>&#39;s &quot;toggle switch on1/off/on2 ... use two
+bits&quot; SVB input). Keyed by the same label space as <code>switches</code>
+(plus the special <code>&quot;dreieskive&quot;</code> key) so the two sections
+read as two facts about the same named things, not unrelated tables.
+<code>cwPolarity</code> above is what a future runtime loop uses
+together with <code>svbSwitches.dreieskive</code> to translate &quot;the
+SVB&#39;s CW bit went active&quot; into &quot;drive these two SCB motor bits to
+whichever pattern is actually clockwise&quot; — same role
+<code>polarity</code> plays linking a normal switch&#39;s
+<code>svbSwitches</code> entry to its <code>switches</code> entry.</p>
+<p>Every <code>svbSwitches</code> value stays <code>null</code> through
+all of Phase 1: Phase 1 has no SVB at all, so there&#39;s nothing to
+discover yet — this section (like <code>dreieskive.cwPolarity</code>) is
+scaffolding for Phase 2&#39;s manual-switch and dreieskive-switch discovery
+flows, not something Phase 1 populates.</p>
+<p>On upload, C# resolves each label back to its slot via
+<code>BoardConfig</code> (the same label list Motor Scan uses) before
+sending the <code>S</code> lines, and sends the
+<code>dreieskive</code>/<code>statusLed</code>/<code>svbSwitches</code>
+sections as the <code>D</code>/<code>L</code>/<code>P</code> lines — so
+the file itself never needs to know about EEPROM slot numbers at all,
+only labels + wiring facts.</p>
+<h2 id="64-command-mode-new-top-level-mode-commandsession">6.4 Command
+mode (new top-level mode, <code>CommandSession</code>)</h2>
+<p>Per <code>PlanExtended.md</code>: &quot;add a command mode, so we can send
+direct commands to the switch motors, by giving their number... That way
+we can actually operate the switches from the PC&quot; — and per the
+follow-up correction, addressed by <strong>SVB name/number + switch
+number</strong>, not by raw pin.</p>
+<p>Added as a new top-level entry alongside
+<code>C</code>/<code>D</code>/<code>V</code>/<code>Q</code> in
+<code>Program.cs</code> (e.g. <code>O</code> — Operate), not squeezed
+into <code>ConfigSession</code>, since it&#39;s a runtime operation mode,
+not a discovery/config one.</p>
+<p>Flow:</p>
+<ol type="1">
+<li>Operator types a switch number (<code>1</code>, <code>3</code>,
+<code>5/6</code>, <code>7</code>) — reject if <code>BoardConfig</code>
+has no slot for it, or the slot&#39;s EEPROM entry is still unconfigured
+(&quot;run Motor scan first&quot;).</li>
+<li>Operator types the target position (<code>R</code>=Rett/closed,
+<code>A</code>=Avvik/open — reuse the existing R/A convention, not
+O/C).</li>
+<li>C# resolves the label to a slot and calls
+<code>DriveSwitch(slot, pos, timeoutMs)</code> →
+<code>SW &lt;slot&gt; &lt;pos&gt; &lt;timeoutMs&gt;</code>. All the
+port/bit/polarity resolution happens in firmware.</li>
+<li>Report the result
+(<code>RETT</code>/<code>AVVIK</code>/<code>BETWEEN</code>/<code>TIMEOUT</code>)
+to the operator.</li>
+<li><code>Esc</code> returns to the top-level menu.</li>
+</ol>
+<p>Since <code>SW</code> already blocks until the motor settles or times
+out, there&#39;s no separate poll step on the C# side — this is simpler than
+the original Mcp*-based sketch, precisely because port/bit resolution
+moved server-side.</p>
+<hr />
+<h1 id="7-runtime--production-behavior-design-note-not-phase-1-scope">7.
+Runtime / production behavior (design note, not Phase 1 scope)</h1>
+<p>Not built in Phase 1, but this is <em>why</em> the switch table lives
+in firmware rather than C#: eventually the CB polls each SVB&#39;s
+panel-switch input port, and on a change, looks up the corresponding
+slot and calls the same internal <code>resolve_switch()</code> + drive
+logic that <code>SW</code> calls today — no PC involved, no protocol
+change needed. Phase 1&#39;s <code>SW</code>/<code>SR</code> are literally
+&quot;manually invoke the function the runtime loop will call automatically
+later.&quot; Getting the table/resolver shape right now avoids reworking it
+when that loop is built.</p>
+<p><strong>Device state — per device, not global.</strong> Every
+physical board (one entry per <code>vaddr</code> in the board hardware
+table) carries its own state, independent of every other board&#39;s:</p>
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>UNINITIALIZED</code></td>
+<td>Every device starts here at power-up, before anything&#39;s been
+checked</td>
+</tr>
+<tr>
+<td><code>CONFIGURATION</code></td>
+<td>The PC config tool is actively driving <em>this</em> device (Motor
+Scan, Command Mode,
+<code>hardware.json</code>/<code>SystemConfig.json</code> upload
+targeting it)</td>
+</tr>
+<tr>
+<td><code>NORMAL</code></td>
+<td>Standard runtime — this device&#39;s inputs/outputs respond to events as
+usual</td>
+</tr>
+<tr>
+<td><code>FADING</code></td>
+<td>This device is running a blocking fade (only ever reachable on the
+two boards that can fade at all — FCSBL, MotorVallekilen)</td>
+</tr>
+</tbody>
+</table>
+<p>Transitions, per device, each power session:</p>
+<ol type="1">
+<li><strong>First time ever</strong> (this <code>vaddr</code> has no
+entry in the EEPROM board hardware table yet — the existing
+<code>BoardVAddr[i] != 0xFF</code> check already answers this):
+<code>UNINITIALIZED → CONFIGURATION → NORMAL</code>. It has to be
+configured via the PC tool before it can run.</li>
+<li><strong>Every subsequent boot</strong> (already configured):
+<code>UNINITIALIZED → NORMAL</code> directly — no config session needed,
+same distinction the boot-time hardware bring-up already makes.</li>
+<li><strong>PC config tool connects and targets this device</strong>
+(even one already configured — re-running Motor Scan, Command Mode, a
+fresh upload): <code>NORMAL → CONFIGURATION</code>, back to
+<code>NORMAL</code> when that session ends.</li>
+<li><strong>A fade starts</strong> (fading-capable devices only):
+<code>NORMAL → FADING</code>, back to <code>NORMAL</code> when the
+fade&#39;s blocking call returns.</li>
+</ol>
+<p>What this buys, precisely, and corrected from an earlier draft that
+got the scope wrong: <code>FADING</code> blocks messages <strong>to that
+one device</strong>, not messages in general. Between individual I2C
+transactions the Arduino is free — it isn&#39;t locked into an
+uninterruptible ~1-second block just because one device is fading.
+Before any I2C message goes out, the check is &quot;is the <em>target</em>
+device currently <code>FADING</code>?&quot; — if the message is for the
+fading device itself, it queues until that device is back to
+<code>NORMAL</code>; if it&#39;s for any other device (<code>NORMAL</code>,
+regardless of what the fading device is doing), it goes out immediately,
+interleaved between the fading device&#39;s own toggle writes. See <a href="#signal-lamp-logic-out-of-scope">Signal lamp logic</a> for how the
+fade loop&#39;s own wait is structured to make room for that. The states are
+also reusable for things unrelated to fading, e.g. rejecting an
+<code>SW</code> sent to a device still in
+<code>CONFIGURATION</code>.</p>
+<p><strong>Port-output state: one shadow byte per port, shared by every
+writer of that port.</strong> &quot;Persistent&quot; in an earlier draft was a
+misleading label — every piece of RAM state here lives for the same
+lifetime (until reboot), so naming one shadow &quot;persistent&quot; as if it were
+a different kind of thing from another was the confusing part, not the
+mechanism itself. There&#39;s just one shadow per physical register, full
+stop.</p>
+<p>This is a deliberate exception to <code>MBIT</code>&#39;s &quot;always read
+live hardware, never cache&quot; rule (see <a href="#command-mode-new-top-level-mode-commandsession">Command
+mode</a>), justified by boot-time necessity rather than performance: at
+boot, the runtime loop has to read every SVB switch on a board and
+compute one combined motor-pattern byte before writing anything to that
+SCB&#39;s Port B — that computed byte <strong>is</strong> a shadow whether
+it&#39;s named one or not. From then on it&#39;s simply kept accurate: seeded
+once, updated in place by every write, never re-read.</p>
+<p><strong>Why one shadow, not one per concern.</strong> On a board
+where more than one runtime concern writes the same physical register —
+FCSBL&#39;s Port B holds both the motor bits (0–2) and the signal-LED bits
+(4–6, driven by the fade loop, see below — Signal lamp logic) — those
+two concerns write <strong>disjoint bitmasks</strong> of the same byte.
+A motor-bit write only ever touches bits 0–2
+(<code>shadow = (shadow &amp; ~motorMask) | motorBits</code>); a fade
+toggle only ever touches bits 4–6. Neither needs to know anything about
+the other&#39;s pending change — each just leaves whatever&#39;s already in the
+bits it doesn&#39;t own alone, which is automatically correct as long as
+both are reading and writing the <em>same</em> shadow. Two independent
+copies (an earlier draft&#39;s mistake) would let them drift the moment both
+fired close together, since neither would see the other&#39;s update.</p>
+<p><strong>The only real requirement: writes can&#39;t interleave with each
+other.</strong> &quot;Compute the new byte from the shadow → send it over I2C
+→ update the shadow&quot; has to run to completion as one unit before another
+writer touches the same shadow — not because the <em>bits</em> conflict
+(they don&#39;t, being disjoint), but because two writers could otherwise
+both read the same stale shadow and each write back a version missing
+the other&#39;s change. This holds by construction here, not by adding
+locks: the ISR (<code>PlanExtended.md</code>&#39;s INTA wiring, deferred
+past Phase 1) is only ever allowed to set a flag and return — it never
+calls <code>Wire</code>/I2C or touches the shadow directly, both because
+Arduino&#39;s <code>Wire</code> library isn&#39;t ISR-safe regardless of this
+design, and because it&#39;s what keeps every actual write single-threaded
+on the main loop. Given that, there is no code path that can interrupt a
+write already in progress — &quot;blocked writing&quot; is automatic, not
+something that needs explicit
+<code>noInterrupts()</code>/<code>interrupts()</code> guarding, <em>as
+long as that one rule (ISRs never write) keeps holding</em>. Worth a
+comment at the ISR call site saying so, since it&#39;s the kind of invariant
+that breaks silently if someone later &quot;simplifies&quot; by writing directly
+from an interrupt handler.</p>
+<p>Deliberately <strong>not</strong> used by <code>MBIT</code>/Motor
+Scan/Command Mode, which keep reading live hardware on every operation
+exactly as designed — those are infrequent, human-paced, interactive
+operations where anchoring every write to the register&#39;s actual current
+content matters more than avoiding one extra I2C read (see <a href="#system-configuration-persistence-systemconfigjson">System
+configuration persistence</a> for what that read-first behavior actually
+buys: no accumulated drift, and a failed read is visible at the point of
+the read rather than laundered into a wrong write later).</p>
+<p>One residual risk, accepted rather than silently ignored: if an SCB
+chip resets or glitches independently <em>while the Arduino keeps
+running</em> (not a full power-cycle — that resets the shadow along with
+it and is self-correcting), the shadow has no way to detect the mismatch
+and would keep pushing stale bits back. Not a reason to reject the
+shadow — that failure mode is rare, and read-modify-write on every poll
+cycle across every switch system-wide would be real, ongoing I2C
+overhead for a benefit that almost never materializes. A cheap,
+non-urgent hardening for later: a periodic full resync (re-apply the
+shadow to hardware every so often regardless of whether a change was
+detected), not built now.</p>
+<h1 id="8-signal-lamp-logic-out-of-scope">8. Signal lamp logic (out of
+scope)</h1>
+<p>The original DualSignal signal-lamp behavior (<code>SPECS.md</code>,
+actual source:
+<code>SignalLys_2X_Momentbrytere/SignalLys_2X_Momentbrytere.ino</code>)
+needs gradual dimming during lamp transitions (not just steady on/off),
+which is a hard real-time concern — it will be <strong>ported natively
+into firmware</strong> when it&#39;s built, not decomposed into portable
+&quot;generic&quot; C#-driven rules the way the switch config logic was. Phase 1
+has no lamps or SVBs at all, so this is purely a heads-up for later
+phases: don&#39;t expect the lamp state machine to follow the &quot;logic lives
+in C#&quot; pattern used elsewhere in this plan.</p>
+<p><strong>Dimming mechanism, confirmed</strong>: the original code uses
+<strong>software PWM</strong> throughout, never
+<code>analogWrite</code>/hardware timers, even on the pins that could
+support it (D9/D10/D11 are hardware-PWM-capable, D7/D8/D12 aren&#39;t —
+uniform software PWM sidesteps having some lamps fade differently than
+others). <code>FadeGroup()</code>&#39;s algorithm: a 1-second fade
+(<code>FadeMs = 1000</code>) in 60 linear steps
+(<code>FadeSteps = 60</code>), each step busy-toggling the target pin(s)
+HIGH then LOW for <code>duty</code>/<code>(255-duty)</code> fractions of
+a 1ms period (<code>PwmPeriodUs = 1000</code>) via
+<code>digitalWrite</code> + <code>delayMicroseconds</code> — entirely
+blocking for the fade&#39;s duration.
+<code>ApplyNormalOutputsSlowly()</code> diffs the desired lamp state
+against current state on a direction/track change, splits into &quot;fading
+off&quot; and &quot;fading on&quot; groups, and fades them sequentially.</p>
+<p>Per direction: <strong>port the algorithm exactly</strong> — same
+constants, same 60-step linear timing, same visual result — but the
+original&#39;s waiting mechanism (<code>delayMicroseconds</code>, a hard
+busy-wait) doesn&#39;t port as directly as the rest of it, and stated
+precisely in terms of <a href="#runtime--production-behavior-design-note-not-phase-1-scope">Device
+state</a> above, here&#39;s why: in the original, there was nothing else the
+MCU could usefully do during that wait (one board, no I2C, no other
+devices), so a hard busy-wait cost nothing. That&#39;s no longer true — this
+system has ~10 I2C devices, and blocking all of them for up to a second
+because <em>one</em> device (FCSBL or MotorVallekilen) is fading would
+be real, avoidable collateral damage, not an inherent cost of the
+port.</p>
+<p>So the fade&#39;s wait becomes <strong>deadline-polling, not
+blocking</strong>: instead of <code>delayMicroseconds(highUs)</code>,
+compute the target timestamp via <code>micros()</code> and loop until
+it&#39;s reached — and inside that loop, service any pending message whose
+<em>target</em> device is not the one currently <code>FADING</code>,
+exactly as <a href="#runtime--production-behavior-design-note-not-phase-1-scope">Device
+state</a> describes. A message for a <code>NORMAL</code> device goes out
+immediately, interleaved between the fading device&#39;s own toggle writes;
+only a message for the fading device itself queues until it&#39;s back to
+<code>NORMAL</code>. Same-bus devices interleave for the cost of one
+extra I2C transaction; a device on a <em>different</em> bus costs an
+extra mux channel switch there and back (to return to the fading
+device&#39;s bus in time for its next toggle) — more overhead, still far
+cheaper than making every other bus wait up to a second. At the extremes
+of duty cycle one phase can be too short to fit an extra transaction
+(near 0% or 100%, one of <code>highUs</code>/<code>lowUs</code>
+approaches zero) — the loop should skip interleaving when there isn&#39;t
+enough of the window left, not stall the fade to force one through.</p>
+<p><strong>Scope, precisely</strong>: only two of the ~10 MCP devices in
+the whole system can ever reach <code>FADING</code> at all — FCSBL
+(Fossli Venstre) and MotorVallekilen, the only boards that combine
+motor-driving and signal-fading on the same chip. The other 8 never run
+a blocking fade loop and never leave <code>NORMAL</code> for this reason
+— and per the redesign above, their own pending events don&#39;t even need
+to wait for someone else&#39;s fade, only a message addressed to the fading
+device itself does.</p>
+<p><strong>What the fade loop owns beyond the shared shadow.</strong>
+Not everything about a fade belongs in the port shadow — that byte only
+ever holds &quot;what&#39;s currently written to hardware.&quot; Three more pieces of
+state exist, and they&#39;re not all the same <em>kind</em> of state — worth
+not bundling them together the way an earlier draft did:</p>
+<ol type="1">
+<li><strong>Fade parameters</strong> — <code>FadeMs</code> (total
+duration), <code>FadeSteps</code> (step count), <code>PwmPeriodUs</code>
+(software-PWM carrier period) — <strong>config, not per-call
+state</strong>: identical for every fade that ever runs, set once, read
+every time. Same category as everything else tunable in this plan, so
+they belong in <code>SystemConfig.json</code> (a new
+<code>fadeConfig</code> section) rather than hardcoded — see below.</li>
+<li><strong>The end value</strong> — the target pattern the fade is
+converging toward (the original&#39;s <code>desired[]</code>, computed fresh
+by the <code>ApplyNormalOutputsSlowly()</code> port on every
+direction/track-state change). Scoped to one fade call.</li>
+<li><strong>Fade progress</strong> — genuinely transient, reset every
+call: which of the <code>FadeSteps</code> steps it&#39;s on, the current
+duty, the step deadline. Purely local loop state, never written to
+hardware, never shared with anything else, and the only one of the three
+that actually changes <em>during</em> a fade.</li>
+</ol>
+<p>None of these three is a second copy of the shadow, so there&#39;s
+nothing to keep in sync between them and it — the fade reads its
+parameters once, computes each step&#39;s target byte from the end value and
+its progress state, applies it to the <em>one</em> shared shadow via its
+bitmask (bits 4–6 only), and writes.</p>
+<p>That leaves interrupts. Two cases, and they resolve differently:</p>
+<ol type="1">
+<li><strong>Track detection is a read, not a write, so it was never a
+collision risk in the first place</strong> — on any device, fading or
+not. It&#39;s on Port A; the fade only ever writes Port B. Those are
+physically distinct MCP23017 registers (separate register addresses for
+GPIO/OLAT per port) — reading Port A at any moment, mid-fade or not,
+never touches what&#39;s sitting in Port B&#39;s OLAT. This was never blocked on
+anything and doesn&#39;t need the interleaving mechanism above at all.</li>
+<li><strong>A switch command on the <em>fading device itself</em> has to
+wait</strong> — that does mean a motor write to Port B, the same
+register the fade is toggling, so it&#39;s a genuine same-shadow conflict
+(see Port-output state above). But the fade is at most 1 second, and the
+physical switch motor&#39;s own throw time is &quot;way above that&quot;, so queuing
+it costs nothing meaningful. A switch command on <strong>any other
+device</strong>, though, isn&#39;t in this situation at all — that device
+isn&#39;t <code>FADING</code>, so per <a href="#runtime--production-behavior-design-note-not-phase-1-scope">Device
+state</a> its message just goes out, interleaved into the fading
+device&#39;s wait windows like anything else targeting a <code>NORMAL</code>
+device.</li>
+</ol>
+<p>The ISR still does the absolute minimum — record that something
+changed (a <code>volatile</code> flag, tagged with which device it&#39;s
+for) and return, never touching <code>Wire</code>/I2C or the shadow
+directly, since <code>Wire</code> isn&#39;t ISR-safe regardless of any of
+this design. <code>FadeGroup</code>&#39;s deadline-polling loop (described
+above) is what actually drains that queue: on every wait-window check,
+service any pending message for a device that isn&#39;t the one fading;
+leave a pending message for the fading device itself queued. Once the
+fade finishes and the device transitions <code>FADING → NORMAL</code>,
+that last device-specific message is serviced against the
+<strong>shared</strong> port shadow — correctly, because the shadow
+already reflects wherever the fade left the signal bits, so it preserves
+them automatically without having needed to coordinate with the fade
+while it ran.</p>
+<hr />
+<h1 id="9-task-order">9. Task order</h1>
+<ol type="1">
+<li><code>git mv</code>/copy <code>Simulator/Simulator.ino</code> →
+<code>Firmware/Firmware.ino</code>.</li>
+<li>Strip all simulated-Pens state/business logic; keep
+<code>readLine</code>, <code>dispatch</code>,
+<code>ok()</code>/<code>errCmd()</code>/<code>status()</code> helpers,
+and the
+<code>PING</code>/<code>SI</code>/<code>ER</code>/<code>EW</code>/<code>EC</code>/<code>RST</code>
+handlers (these operate on the Arduino&#39;s own EEPROM, no hardware change
+needed).</li>
+<li>Add <code>Wire.h</code> + the 3-primitive generic MCP23017 driver
+(<code>mcp_write_reg</code>, <code>mcp_read_reg</code>, direction/pullup
+helpers) — same shape as <code>PLAN_Refactor.md</code>&#39;s driver,
+reference <code>Firmware_FirstAttempt</code>&#39;s
+<code>mcp_write</code>/<code>mcp_read</code> for the register-access
+pattern only.</li>
+<li>Add the virtual-address resolver
+(<code>resolve_vaddr(vaddr) -&gt; {bus, real_addr}</code>) and
+<code>i2c_select_bus(uint8_t bus)</code>; Phase 1 the latter is a
+validating no-op (only <code>bus==0</code> is legal).</li>
+<li>Add the board hardware table EEPROM regions +
+<code>resolve_board_hw(vaddr)</code> reader, and the data-driven
+boot-time bring-up routine that applies every configured entry
+(IODIR/GPPU/OLAT=0x00).</li>
+<li>Implement <code>MDIR</code> / <code>MPU</code> / <code>MW</code> /
+<code>MR</code> / <code>MPOLL</code> / <code>MBIT</code> dispatch
+handlers, each going through the resolver.</li>
+<li>Implement <code>HWU</code> / <code>HWD</code> bulk transfer dispatch
+handlers for the board hardware table (<code>HWU</code> also re-runs the
+boot-time bring-up routine live after storing).</li>
+<li>Add the switch-table EEPROM regions +
+<code>resolve_switch(slot)</code> reader.</li>
+<li>Implement <code>SW</code> / <code>SR</code> dispatch handlers on top
+of <code>resolve_switch()</code>.</li>
+<li>Implement <code>SCU</code> / <code>SCD</code> bulk transfer dispatch
+handlers (same shape as the existing <code>RMU</code>/<code>RMD</code>
+handlers, just against the switch-table regions instead of
+Region6).</li>
+<li>Bench test against FSCB directly: manual <code>HWU</code> with a
+hand-built line, confirm GPB7 LED goes off, then
+<code>MDIR</code>/<code>MW</code>/<code>MR</code> to sanity-check Port A
+feedback reads pull-up idle-high correctly.</li>
+<li><code>DrammenMJKConfig</code>: add <code>HardwareConfig</code>
+(<code>hardware.json</code> model) and the
+<code>HardwareConfigUpload</code>/<code>Download</code> wrappers, the
+raw <code>Mcp*</code> wrappers (<code>MotorScan</code>-only), and the
+<code>DriveSwitch</code>/<code>ReadSwitch</code> +
+<code>SystemConfigUpload</code>/<code>Download</code> wrappers to
+<code>ArduinoDevice</code>.</li>
+<li><code>DrammenMJKConfig</code>: add <code>BoardConfig</code> with the
+hardcoded Fossli/FSCB/4-switch descriptor.</li>
+<li><code>DrammenMJKConfig</code>: add
+<code>HardwareConfigSession</code> (<code>hardware.json</code> ⇄
+<code>HWU</code>/<code>HWD</code>) and wire it into
+<code>ConfigSession</code> as item <code>H</code>.</li>
+<li><code>DrammenMJKConfig</code>: rewrite <code>MotorScan</code> for
+the 4-switch/no-dreieskive Phase 1 scope, targeting
+<code>BoardConfig</code> + raw <code>Mcp*</code> calls, writing all six
+switch-table regions (including the separate
+<code>SlotFeedbackVAddr</code>) per discovered slot, and updating
+<code>SystemConfig.json</code> after each slot is stored; also write the
+fixed dreieskive/status-LED facts
+(<code>DreieskiveVAddr</code>/<code>DreieskiveMotorPinBase</code>/<code>StatusLedVAddr</code>/<code>StatusLedBit</code>)
+at scan start, straight from <code>BoardConfig</code>, before the switch
+loop runs.</li>
+<li><code>DrammenMJKConfig</code>: add <code>SystemConfigSession</code>
+(<code>SystemConfig.json</code> ⇄ <code>SCU</code>/<code>SCD</code>) and
+wire it into <code>ConfigSession</code> as item <code>J</code>.</li>
+<li>Trim <code>ConfigSession</code>&#39;s menu to items <code>H</code>,
+<code>1</code>, and <code>J</code> only (comment out 2/3/4/M/D/R, or
+gate behind a constant) — reassess once Phase 2 boards exist.</li>
+<li><code>DrammenMJKConfig</code>: add <code>CommandSession</code> +
+wire it into <code>Program.cs</code>&#39;s top-level menu (<code>O</code> —
+Operate), using <code>DriveSwitch</code>/<code>ReadSwitch</code>
+only.</li>
+<li>End-to-end run against real FSCB hardware: power up with a blank
+EEPROM and confirm nothing happens (no board hardware table yet); upload
+<code>hardware.json</code> via <code>H</code> and confirm the status LED
+clears itself immediately, without a reboot; run Motor Scan and confirm
+<code>SystemConfig.json</code> is written; power-cycle with no PC
+attached and confirm the LED still clears itself automatically; erase
+EEPROM (<code>R</code>), re-upload <code>hardware.json</code>
+<strong>and</strong> restore <code>SystemConfig.json</code> via
+<code>J</code>&#39;s upload <strong>without touching the switch
+hardware</strong>, confirming Command mode still works afterward.</li>
+</ol>
+<hr />
+<h1 id="10-explicitly-deferred-not-phase-1">10. Explicitly deferred (not
+Phase 1)</h1>
+<ol type="1">
+<li>INTA/interrupt-driven feedback (spec says polling only for
+now).</li>
+<li>The physical I2C mux and its channel-select mechanism — the
+<em>address encoding</em> (<code>vaddr = bus*0x10 + real_addr</code>) is
+now settled and implemented in the resolver, but
+<code>i2c_select_bus()</code>&#39;s body (which register/command actually
+switches the mux to a given bus) is a no-op until the mux
+hardware/datasheet is in hand.</li>
+<li>The other 7 boards&#39; <code>hardware.json</code> entries (their actual
+per-chip port arrays) — not deferred as a mechanism
+(<code>hardware.json</code>, <code>HWU</code>/<code>HWD</code>, the
+board hardware table, the boot-time bring-up routine are all already
+generic and board-count-agnostic), just nothing to declare yet since
+Phase 1 only has FSCB. Adding any of them later is purely a data change:
+one more entry in the <code>boards</code> array.</li>
+<li>Simultaneous multi-chip feedback polling during Motor Scan. The
+switch-table schema already supports a switch&#39;s feedback landing on a
+different chip than its motor (<code>SlotFeedbackVAddr</code>
+independent of <code>SlotMotorVAddr</code>), but <code>MPOLL</code> only
+watches one <code>vaddr</code> at a time — actually discovering feedback
+on the <em>other</em> chip of a 2-chip board needs a poll that watches
+all of a board&#39;s chips together and reports which one changed. FSCB is
+single-chip, so Phase 1 never needs this; build it when the first 2-chip
+board (e.g. an SVB) is actually scanned.</li>
+<li>Populating the SVB switch table (<code>svbSwitches</code> in
+<code>SystemConfig.json</code>, <code>SvbSw*</code> in EEPROM) and
+<code>dreieskive.cwPolarity</code> — needs a Phase 2 discovery flow (the
+old system&#39;s &quot;Command 2 — Manual switch → Pens mapping&quot; and &quot;Command D —
+Dreieskive switch&quot; both apply here, adapted to the new schema) and an
+actual SVB board to run it against, neither of which Phase 1 has. The
+table itself is built now; nothing in it is populated yet.</li>
+<li>The other 4 SCBs, 2 SVBs, and Vallekilen&#39;s combined SCB+SVB pair —
+including the mixed-port cases <code>PlanExtended.md</code>&#39;s &quot;Hardware
+configuration&quot; section describes (a motor bit on an otherwise-LED SVB
+port, a 3-position toggle input using 2 bits). The per-bit
+<code>hardware.json</code> schema already handles these structurally;
+there&#39;s just nothing to declare yet since Phase 1 only has FSCB, which
+is uniform per port.</li>
+<li>Track-signal LEDs with dimming (<code>PlanExtended.md</code>:
+&quot;Signals on track (3 leds), used with dimming up/down&quot;) living on SCB
+outputs — same real-time PWM concern as <a href="#signal-lamp-logic-out-of-scope">Signal lamp logic</a>, just now
+confirmed to be SCB-hosted rather than only on the original DualSignal
+board. Still native-firmware scope when built, still out of Phase 1
+(FSCB has no signal outputs).</li>
+<li>Multi-board topology config (moving <code>BoardConfig</code> from a
+hardcoded C# value into <code>SystemConfig.json</code> alongside the
+switch-wiring section) — worth doing as soon as board #2 shows up, not
+before.</li>
+<li>The autonomous SVB-event-driven runtime loop (see <a href="#runtime--production-behavior-design-note-not-phase-1-scope">Runtime
+/ production behavior</a>) — Phase 1 only builds the table + resolver +
+manual trigger (<code>SW</code>/<code>SR</code>), not the loop that will
+call them automatically.</li>
+<li>Signal-lamp PWM/dimming logic ported from the old DualSignal
+firmware (see <a href="#signal-lamp-logic-out-of-scope">Signal lamp
+logic</a>).</li>
+<li>The second Arduino + 2×16 display.</li>
+<li>Reconciling/porting the older Pens-letter (A–Z) EEPROM regions and
+menu commands (2/3/4/M/D) onto the new generic
+<code>Mcp*</code>/switch-table primitives.</li>
+</ol>
+</body>
+</html>

@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.10.2" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Introduction</title>
+  <style>
+
+html {
+color: #1a1a1a;
+background-color: #fdfdfd;
+}
+body {
+margin: 0 auto;
+max-width: 36em;
+padding-left: 50px;
+padding-right: 50px;
+padding-top: 50px;
+padding-bottom: 50px;
+hyphens: auto;
+overflow-wrap: break-word;
+text-rendering: optimizeLegibility;
+font-kerning: normal;
+}
+@media (max-width: 600px) {
+body {
+font-size: 0.9em;
+padding: 12px;
+}
+h1 {
+font-size: 1.8em;
+}
+}
+@media print {
+html {
+background-color: white;
+}
+body {
+background-color: transparent;
+color: black;
+}
+p, h2, h3 {
+orphans: 3;
+widows: 3;
+}
+h2, h3, h4 {
+page-break-after: avoid;
+}
+}
+p {
+margin: 1em 0;
+}
+a {
+color: #1a1a1a;
+}
+a:visited {
+color: #1a1a1a;
+}
+img {
+max-width: 100%;
+}
+svg {
+height: auto;
+max-width: 100%;
+}
+h1, h2, h3, h4, h5, h6 {
+margin-top: 1.4em;
+}
+h5, h6 {
+font-size: 1em;
+font-style: italic;
+}
+h6 {
+font-weight: normal;
+}
+ol, ul {
+padding-left: 1.7em;
+margin-top: 1em;
+}
+li > ol, li > ul {
+margin-top: 0;
+}
+blockquote {
+margin: 1em 0 1em 1.7em;
+padding-left: 1em;
+border-left: 2px solid #e6e6e6;
+color: #606060;
+}
+code {
+white-space: pre-wrap;
+font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+font-size: 85%;
+margin: 0;
+hyphens: manual;
+}
+pre {
+margin: 1em 0;
+overflow: auto;
+}
+pre code {
+padding: 0;
+overflow: visible;
+overflow-wrap: normal;
+}
+.sourceCode {
+background-color: transparent;
+overflow: visible;
+}
+hr {
+border: none;
+border-top: 1px solid #1a1a1a;
+height: 1px;
+margin: 1em 0;
+}
+table {
+margin: 1em 0;
+border-collapse: collapse;
+width: 100%;
+overflow-x: auto;
+display: block;
+font-variant-numeric: lining-nums tabular-nums;
+}
+table caption {
+margin-bottom: 0.75em;
+}
+tbody {
+margin-top: 0.5em;
+border-top: 1px solid #1a1a1a;
+border-bottom: 1px solid #1a1a1a;
+}
+th {
+border-top: 1px solid #1a1a1a;
+padding: 0.25em 0.5em 0.25em 0.5em;
+}
+td {
+padding: 0.125em 0.5em 0.25em 0.5em;
+}
+header {
+margin-bottom: 4em;
+text-align: center;
+}
+#TOC li {
+list-style: none;
+}
+#TOC ul {
+padding-left: 1.3em;
+}
+#TOC > ul {
+padding-left: 0;
+}
+#TOC a:not(:hover) {
+text-decoration: none;
+}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Introduction</h1>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#1-current-state" id="toc-1-current-state">1. Current
+state</a></li>
+<li><a href="#2-phase-1" id="toc-2-phase-1">2. Phase 1</a>
+<ul>
+<li><a href="#21-simulator--firmware" id="toc-21-simulator--firmware">2.1 Simulator =&gt; Firmware</a></li>
+<li><a href="#22-switch-drivers" id="toc-22-switch-drivers">2.2 Switch
+drivers</a>
+<ul>
+<li><a href="#221-fcsbr-content-right-side" id="toc-221-fcsbr-content-right-side">2.2.1 FCSBR content, RIGHT
+SIDE</a></li>
+<li><a href="#222-fcsbl-fossli-left-side" id="toc-222-fcsbl-fossli-left-side">2.2.2 FCSBL Fossli LEFT
+SIDE</a></li>
+<li><a href="#223-commonality" id="toc-223-commonality">2.2.3
+Commonality</a></li>
+</ul></li>
+<li><a href="#23-drammenmjkconfig" id="toc-23-drammenmjkconfig">2.3
+DrammenMJKConfig</a>
+<ul>
+<li><a href="#231-command-mode" id="toc-231-command-mode">2.3.1 Command
+mode</a></li>
+<li><a href="#232-fossli-right-side-switches" id="toc-232-fossli-right-side-switches">2.3.2 Fossli right side
+switches</a></li>
+</ul></li>
+</ul></li>
+<li><a href="#3-system-description" id="toc-3-system-description">3.
+System description</a>
+<ul>
+<li><a href="#31-buses-and-boards" id="toc-31-buses-and-boards">3.1
+Buses and boards</a></li>
+<li><a href="#32-svbs-and-scbs-controls" id="toc-32-svbs-and-scbs-controls">3.2 SVBs and SCBs controls</a></li>
+<li><a href="#33-svb-numbers-of-switches" id="toc-33-svb-numbers-of-switches">3.3 SVB numbers of switches</a></li>
+</ul></li>
+<li><a href="#4-hardware-configuration" id="toc-4-hardware-configuration">4. Hardware configuration</a></li>
+</ul>
+</nav>
+<p>This is a plan for the extended control system. THe former had a
+single controller that controlled only the signal lights.<br />
+The new system will control two (actually three) stillverk (SVB), where
+we control the switches and see the resuilts using leds. It further
+controls five different switch control boards (SCB), which controls the
+switchmotors and receive feedback from them (Tortoise switches). There
+will be 5 switch control boards, two stillverk boards, and one combined
+stillverk and switch control board, and finally a controller board (CB).
+These will be distributed through 4 I2C buses, the I2C serial
+communication will be used for all communication between the boards.</p>
+<p>The controller itself (same Arduino as before) will not interface
+with any hardware directly, but through an I2C mux which controls the 4
+bus&#39;es (0-3).</p>
+<p>Later we will also introduce another Arduino connected with a 2x16
+display which will be used for monitoring and some small commands.</p>
+<h1 id="1-current-state">1. Current state</h1>
+<ol type="1">
+<li>There is a first version of the PC DrammenMJKConfig program. We will
+continue on this one.</li>
+<li>THere is a simulator.ino in a Simulator folder. We can look at this,
+and possible use it when we dont have hardware around, and need to work
+with the PC DrammenMJKConfig.</li>
+<li>There is a Firmaware_FirstAttempt folder with a Firmware.ino file.
+This is a first attempt for only two SCBs and one SVB covered on a
+single bus, but it shows the principle. We will not reuse this, but can
+have a look if needed.</li>
+</ol>
+<h1 id="2-phase-1">2. Phase 1</h1>
+<p>This is the testing phase. The controller will here communicate
+directly (I2C) with the &quot;Fossli Switch Control Right Side Board&quot;
+(FCSBR). It will be at address 0x20.</p>
+<h2 id="21-simulator--firmware">2.1 Simulator =&gt; Firmware</h2>
+<p>We copy the simulator onto a new folder, called Firmware, and trim
+off all simulation itself, only keep the communication to the PC, and
+other layering needed.</p>
+<p>The firmware should receive commands from the PC serial link (PSL),
+and act upon them, and either use them for config and setup, or send
+them to a switch controller board (SCB) over I2C.</p>
+<p>Tasks:</p>
+<ol type="1">
+<li>Add I2C code, prepare for bus if needed, or we adapt that
+later.</li>
+<li>Implement the protocol for receiving SCB commands from the PSL.</li>
+</ol>
+<h2 id="22-switch-drivers">2.2 Switch drivers</h2>
+<p>The switches are driven by an MCP23017 (and an 74HC14 IC, but that&#39;s
+irrellevant for the communication). The normal setup is that Port A is
+reserved for all input, and Port B is for the output. But in some cases
+we have to use parts of Port A also for output.</p>
+<p>We have wired up the Int A so that we can use that for interrupts to
+the Arduino. In this phase we will not implement this.</p>
+<h3 id="221-fcsbr-content-right-side">2.2.1 FCSBR content, RIGHT
+SIDE</h3>
+<p>FSCBR controls 4 switches and one dreieskive. , and receives feedback
+from the 4 switches. It has one red led that indicates that we have
+proper communication. THis is common for nearly all boards.</p>
+<p>The address is 0x20. It will later be added to Bus 2, and then have a
+virtual address of 0x40. In phase 1 we will use 0x20.</p>
+<p>This led is controlled by the GPB7 pin (port B, pin 7). The line is
+pulled high at start, since the pin is an input by default, and the red
+led will light up. We will set it to output, and set it low, which will
+stop the red led, indicating we have managed to communicate with the
+MCP23017 over the I2C bus.</p>
+<h4 id="2211-port-b-config">2.2.1.1 Port B config</h4>
+<p>Pin 0-3 controls the switch motors. High and Low indicate the two
+directions. We will through config say which is Switch Closed and which
+is Switch Open (Avvik).</p>
+<p>Pin 4-5 is dedicated to the dreieskive. Dreieskiven has 3 states,
+stopped (00 or 11), go one way (01), go opposite way (10). The correct
+direction is determined through config.</p>
+<h4 id="2212-port-a-config">2.2.1.2 Port A config</h4>
+<p>All pins are inputs, There are 4 input values, one per pair, 0-1,
+2-3, 4-5, 6-7. Which belongs to which switch is determined through
+config. The inputs shall be set to pulled high.</p>
+<p>The values are 01 =&gt; one side, 10 =&gt; the other side, 11 =&gt;
+moving inbetween, 00 =&gt; switch is broken/should not happen.</p>
+<h3 id="222-fcsbl-fossli-left-side">2.2.2 FCSBL Fossli LEFT SIDE</h3>
+<p>VAddre: 0x21</p>
+<p>This board controls 3 switches, and receives feedback from the same 3
+switches. In additon it controls the signal lamps for Fossli, we have
+two of these, so they should be numbered. Each signal has 3 lamps,
+Green, Red and secondary Green, and use the algorithm we had
+earlier.<br />
+The letters we use there is now converted to numbers. Will come back to
+that.</p>
+<p>The input comes from the 3 switches, plus input from track detection,
+a single bit. We have to configure what high and low means.</p>
+<h4 id="2221-port-b-config-left">2.2.2.1 Port B config Left</h4>
+<p>Pin 1-4 are motors outputs, but only 1-3 are connected to a real
+switch motor. Pin 5-7 are signal leds outputs Pin 8 is the connectivity
+warning led output.</p>
+<h4 id="2222-port-a-config-left">2.2.2.2 Port A config Left</h4>
+<p>Pin 0-5 are switch feedback inputs Pin 7 is Track Detection</p>
+<h3 id="223-commonality">2.2.3 Commonality</h3>
+<p>All SCBs will have similar setup, but the pin assignments will
+differ.</p>
+<h2 id="23-drammenmjkconfig">2.3 DrammenMJKConfig</h2>
+<p>The DrammenMJKConfig program has currently the following menu:</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode csharp"><code class="sourceCode cs"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>     <span class="dt">var</span> menu <span class="op">=</span> <span class="kw">new</span> <span class="fu">Menu</span><span class="op">(</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>         <span class="op">[</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>             <span class="op">(</span><span class="ch">&#39;1&#39;</span><span class="op">,</span> <span class="st">&quot;Motor scan — find Dreieskive + all Pens motors&quot;</span><span class="op">,</span> <span class="op">()</span> <span class="op">=&gt;</span> <span class="fu">MotorScan</span><span class="op">(</span>arduino<span class="op">)),</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>             <span class="op">(</span><span class="ch">&#39;2&#39;</span><span class="op">,</span> <span class="st">&quot;Manual switch → Pens mapping&quot;</span><span class="op">,</span>                   <span class="op">()</span> <span class="op">=&gt;</span> <span class="fu">SwitchMapping</span><span class="op">(</span>arduino<span class="op">)),</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>             <span class="op">(</span><span class="ch">&#39;3&#39;</span><span class="op">,</span> <span class="st">&quot;LED mapping&quot;</span><span class="op">,</span>                                     <span class="op">()</span> <span class="op">=&gt;</span> <span class="fu">LedMapping</span><span class="op">(</span>arduino<span class="op">)),</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>             <span class="op">(</span><span class="ch">&#39;4&#39;</span><span class="op">,</span> <span class="st">&quot;LED routing matrix (upload/download JSON)&quot;</span><span class="op">,</span>       <span class="op">()</span> <span class="op">=&gt;</span> RoutingMatrixSession<span class="op">.</span><span class="fu">Run</span><span class="op">(</span>arduino<span class="op">)),</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>             <span class="op">(</span><span class="ch">&#39;M&#39;</span><span class="op">,</span> <span class="st">&quot;Moment button&quot;</span><span class="op">,</span>                                   <span class="op">()</span> <span class="op">=&gt;</span> <span class="fu">MomentSwitch</span><span class="op">(</span>arduino<span class="op">)),</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>             <span class="op">(</span><span class="ch">&#39;D&#39;</span><span class="op">,</span> <span class="st">&quot;Dreieskive switch&quot;</span><span class="op">,</span>                               <span class="op">()</span> <span class="op">=&gt;</span> <span class="fu">DreieskiveSwitch</span><span class="op">(</span>arduino<span class="op">)),</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>             <span class="op">(</span><span class="ch">&#39;R&#39;</span><span class="op">,</span> <span class="st">&quot;Reset: erase all config from EEPROM&quot;</span><span class="op">,</span>            <span class="op">()</span> <span class="op">=&gt;</span> <span class="fu">ResetConfig</span><span class="op">(</span>arduino<span class="op">)),</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>             <span class="op">(</span><span class="ch">&#39;S&#39;</span><span class="op">,</span> <span class="st">&quot;Show EEPROM status&quot;</span><span class="op">,</span>                              <span class="op">()</span> <span class="op">=&gt;</span> EepromStatus<span class="op">.</span><span class="fu">Print</span><span class="op">(</span>arduino<span class="op">)),</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>         <span class="op">],</span></span></code></pre></div>
+<p>This need to be extended, because we need to take into account that
+we will have multiple SCBs. The program needs to know about these. For
+phase 1, we will only need to cover item 1, Motor scan. We should not
+try to find dreieskive, as that is preassigned now to a set of pins. So
+for Phase 1 we only handle finding the motors and connecting them with
+their feedbacks.</p>
+<p>We can also find out closed and open positions, by sending commands
+to the switch motors and ask the user about positions. Further, we can
+assign the correct numbers to these switches which the stillverk can use
+later.</p>
+<h3 id="231-command-mode">2.3.1 Command mode</h3>
+<p>So, add a command mode, so we can send direct commands to the switch
+motors, by giving their number. and if we want them to go closed or
+open. That way we can actually operate the switches from the PC.</p>
+<h3 id="232-fossli-right-side-switches">2.3.2 Fossli right side
+switches</h3>
+<table>
+<thead>
+<tr>
+<th>Switch numbers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+</tr>
+<tr>
+<td>3</td>
+</tr>
+<tr>
+<td>5 and 6</td>
+</tr>
+<tr>
+<td>7</td>
+</tr>
+<tr>
+<td>31 (Dreieskive)</td>
+</tr>
+</tbody>
+</table>
+<p>Switches 5 and 6 is special as they are driven together.</p>
+<h1 id="3-system-description">3. System description</h1>
+<p>We have 4 buses, 0-3.</p>
+<p>Bus 0: Stillverk</p>
+<p>SVB 1: LedAndSwitchesFossli address 0x20 and 0x21 SVB 2:
+LedAndSwitchesHavna address 0x22 and 0x23</p>
+<p>Virtual addresses the same.</p>
+<h2 id="31-buses-and-boards">3.1 Buses and boards</h2>
+<p>Bus 1: Havna and Vallekilen</p>
+<p>Havna SCB Virtual addresses 0x30 and 0x31 Vallekilen SCB Virtual
+addresses 0x32 Vallekilen SVB , Virtual address 0x33</p>
+<p>Bus 2: Fossli</p>
+<p>Fossli Høyre: Virtual addresses 0x40 Fossli Venstre: Virtual address
+0x41</p>
+<p>Bus 3: Sidespor</p>
+<p>Sidespor: Virtual address 0x50</p>
+<p>Virtual address: Bus number * 20 + local address</p>
+<h2 id="32-svbs-and-scbs-controls">3.2 SVBs and SCBs controls</h2>
+<p>|SVB| Name | Controls SCBs | Bus | |---|---|---| | SVB 1 | Fossli|
+Fossli Høyre SCB, Fossli Venstre SCB | 2 | | SVB 2 | Havna | Havna SCB,
+Sidespor SCB | 1 and 3 | | SVB 3 | Vallekilen | Vallekilen SCB | 1 |</p>
+<h2 id="33-svb-numbers-of-switches">3.3 SVB numbers of switches</h2>
+<p>For each SVB the switches (motors) have their own number. An example
+is the list above for [Fossli] (#fossli-right-side-switches).</p>
+<p>These numbers can be used from the config program, and then used in
+the config setup. So when we need to change a switch, we will give the
+either the virtual address and the switch number, or the SVB number
+(1-3) and the switch number. The latter would be best, since we can then
+in the Command mode from the PC use the names of the SVB.</p>
+<p>The SVB leds are just numbered 0 to max per SVB, and assigned to the
+switches during the config.</p>
+<h1 id="4-hardware-configuration">4. Hardware configuration</h1>
+<p>The hardware configuration, stored in hardware.json holds information
+per board on how that board is physically wired.</p>
+<p>A board may contain 1 or 2 MCP23017. The ports may be output or
+input, and if input may have pull ups.</p>
+<p>For a SCB, outputs are :</p>
+<ol type="1">
+<li>To motors, one bit in most cases, two bit in a very few cases</li>
+<li>On board led</li>
+<li>Signals on track (3 leds), used with dimming up/down.</li>
+</ol>
+<p>Inputs are:</p>
+<ol type="1">
+<li>Switch feedback</li>
+<li>Other switches, moment or toggle.</li>
+<li>Track detection</li>
+</ol>
+<p>For a SVB:</p>
+<p>Outputs are:</p>
+<ol type="1">
+<li>Single Leds indicating switch positions</li>
+<li>May have an output for a motor (combined board, one case of
+this)</li>
+<li>Signal indication on SVB</li>
+</ol>
+<p>Inputs :</p>
+<ol type="1">
+<li>Toggle switches on/off</li>
+<li>Toggle switch on1/off/on2 (Toggle switch with middle position), use
+two bits</li>
+<li>Moment button</li>
+</ol>
+</body>
+</html>

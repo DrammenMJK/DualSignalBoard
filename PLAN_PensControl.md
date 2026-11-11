@@ -1,6 +1,6 @@
 # Plan: Extending LysKontroll to Control Penser (B–I)
 
-## Overview
+## 1. Overview
 
 Extend the existing signal-lamp controller (Fossli–Vestli) to also drive 8 railroad
 switches (Penser B–I) via two new I2C expansion boards, each carrying two MCP23017
@@ -8,11 +8,11 @@ switches (Penser B–I) via two new I2C expansion boards, each carrying two MCP2
 
 ---
 
-## Hardware Summary
+## 2. Hardware Summary
 
-### New boards and MCP23017 assignments
+### 2.1 New boards and MCP23017 assignments
 
-#### SwitchMotors board
+#### 2.1.1 SwitchMotors board
 
 | Chip | I2C Address | Port B | Port A |
 |------|-------------|--------|--------|
@@ -45,7 +45,7 @@ On U5, B0 and B1 connects to dreieskive motor.
 Ports B2-B7 plus A0 to A7 connects to feedback switches from the penses.  Again, they are connected in pairs, so Rett and Avvik is connected to a pair of pins that are adjacent to each other.
 Otherwise we don't know which pens switch feedback is connected to which port.  THis is again controlled by the configuration.
 
-#### LedAndSwitches board
+#### 2.1.2 LedAndSwitches board
 
 | Chip | I2C Address | Port B | Port A |
 |------|-------------|--------|--------|
@@ -54,24 +54,24 @@ Otherwise we don't know which pens switch feedback is connected to which port.  
 
 Per Pens:
 
-- 2 indicator LEDs (Rett + Avvik) → 16 LEDs total across U7 Port A and U2 Port B
-- 1 operator panel switch → 8 switches on U7 Port B
-- 2 end-position feedback switches per Pens (Rett + Avvik, 3-level detection) → U5 (C, D, E–I) or Arduino direct pins (B)
+1. 2 indicator LEDs (Rett + Avvik) → 16 LEDs total across U7 Port A and U2 Port B
+2. 1 operator panel switch → 8 switches on U7 Port B
+3. 2 end-position feedback switches per Pens (Rett + Avvik, 3-level detection) → U5 (C, D, E–I) or Arduino direct pins (B)
 
 All four MCP23017 chips share the same I2C bus (SDA/SCL).
 
 ---
 
-## Pens Feedback — Where Each Pens Is Read
+## 3. Pens Feedback — Where Each Pens Is Read
 
-### Original DualSignal board (Arduino direct pins)
+### 3.1 Original DualSignal board (Arduino direct pins)
 
 The original board had single-level detection only (one switch per Pens, two states: reached or
 not). Penser B, C, D were wired directly to Arduino analog/digital pins, read as `SCA`–`SCD`
 in the current code. One-pin detection means the code could only tell "arrived" vs "not arrived"
 with no InBetween state.
 
-### Updated arrangement (3-level detection everywhere)
+### 3.2 Updated arrangement (3-level detection everywhere)
 
 | Pens | Feedback read via | Pins | Notes |
 |------|------------------|------|-------|
@@ -84,7 +84,7 @@ with no InBetween state.
 | H | U5 (0x25) Port A | GPA6 + GPA7 via J14 | 3-level |
 | I | U5 (0x25) Port B | GPB1 + GPB2 via J14 | 3-level |
 
-### Arduino pin cascade for Pens B
+### 3.3 Arduino pin cascade for Pens B
 
 Moving C and D off the Arduino frees the two pins they previously occupied (SCC = D6 and
 SCD = A3 in the current `Pins` struct). Those two pins are repurposed for Pens B's 3-level
@@ -99,19 +99,19 @@ detection:
 > updated wiring diagram before coding. The freed pins are D6 and A3; one or both of the
 > existing B-related pins (SCA D5, SCB A2) may also be involved or repurposed.
 
-### Impact on existing signal lamp logic
+### 3.4 Impact on existing signal lamp logic
 
 The current `loop()` reads `SCC` (D6) and `SCD` (A3) as `sccClosed` and `scdClosed`,
 and uses them in `ApplyNormalOutputs()` for signal B Green 2 (`bCanBeGreen && sccClosed && scdClosed`).
 Similarly `SCB` (A2) as `scbClosed` gates all green outputs.
 
 After this change:
-- **`sccClosed` and `scdClosed`** can no longer be read from Arduino pins — they must be
-  derived from Pens C and D state read via I2C from U5.
-- A Pens counts as "closed" for signal logic when its state machine is in `IDLE_RETT` or
-  `IDLE_AVVIK` (i.e. confirmed at an endpoint), **not** while `UNKNOWN`, `MOVING_*`, or `FAULT`.
-- **`scbClosed`** (currently A2) must also be re-evaluated once the exact Pens-to-pin mapping
-  for B is confirmed.
+1. **`sccClosed` and `scdClosed`** can no longer be read from Arduino pins — they must be
+   derived from Pens C and D state read via I2C from U5.
+2. A Pens counts as "closed" for signal logic when its state machine is in `IDLE_RETT` or
+   `IDLE_AVVIK` (i.e. confirmed at an endpoint), **not** while `UNKNOWN`, `MOVING_*`, or `FAULT`.
+3. **`scbClosed`** (currently A2) must also be re-evaluated once the exact Pens-to-pin mapping
+   for B is confirmed.
 
 This means the signal lamp code (`ApplyNormalOutputs` / `ApplyNormalOutputsSlowly`) must be
 updated to take its switch states from the Pens state machines rather than direct `digitalRead`
@@ -119,7 +119,7 @@ calls. The logical meaning of the switch states does not change — only the sou
 
 ---
 
-## Critical Pin Conflict — Must Fix Before Any New Code
+## 4. Critical Pin Conflict — Must Fix Before Any New Code
 
 The Arduino Uno uses **A4 = SDA** and **A5 = SCL** for I2C.  
 Both pins are currently occupied:
@@ -131,24 +131,24 @@ Both pins are currently occupied:
 
 When coding assume these are free.
 
-### Resolution
+### 4.1 Resolution
 
-- **Debug button → move to D13.**  
-  D13 is listed in the README as unused (built-in LED is a bonus visual indicator).  
-  Change: `static const uint8_t Debug = 13;`
+1. **Debug button → move to D13.**  
+   D13 is listed in the README as unused (built-in LED is a bonus visual indicator).  
+   Change: `static const uint8_t Debug = 13;`
 
-- **SerialEnable on A5 → remove from code.**  
-  `Pins::SerialEnable` is defined but never read in `setup()` or `loop()`.  
-  Serial output is controlled solely by the compile-time `#define SERIAL_MONITOR_ENABLED`.  
-  The pin and its pullup can simply be deleted.
+2. **SerialEnable on A5 → remove from code.**  
+   `Pins::SerialEnable` is defined but never read in `setup()` or `loop()`.  
+   Serial output is controlled solely by the compile-time `#define SERIAL_MONITOR_ENABLED`.  
+   The pin and its pullup can simply be deleted.
 
-- **A4 → SDA, A5 → SCL** are then free for I2C.
+3. **A4 → SDA, A5 → SCL** are then free for I2C.
 
 Hardware change required: re-wire the debug button from A4 to D13 on the existing board.
 
 ---
 
-## Libraries Required
+## 5. Libraries Required
 
 | Library | Source | Purpose | Flash impact |
 |---------|--------|---------|-------------|
@@ -156,7 +156,7 @@ Hardware change required: re-wire the debug button from A4 to D13 on the existin
 | `EEPROM.h` | Already included | State persistence | already counted |
 | Custom MCP23017 driver | Write ~60-line lightweight wrapper | Avoids Adafruit MCP23017 + Adafruit_BusIO (~3 KB overhead); only three operations needed | ~600 bytes |
 
-### Custom MCP23017 driver — three operations needed
+### 5.1 Custom MCP23017 driver — three operations needed
 
 ```cpp
 void  mcp_write_reg(uint8_t addr, uint8_t reg, uint8_t val);
@@ -166,7 +166,7 @@ void  mcp_set_direction(uint8_t addr, uint8_t port, uint8_t dir_mask); // 0=outp
 
 ---
 
-## Software Architecture
+## 6. Software Architecture
 
 ```
 loop()
@@ -191,7 +191,7 @@ loop()
  └── Existing signal-lamp logic  (unchanged)
 ```
 
-### New `DebouncedBit` class
+### 6.1 New `DebouncedBit` class
 
 Wraps the same leaky-integrator + Schmitt trigger as `DebouncedActiveLow`, but takes
 `(uint8_t cachedRegister, uint8_t bitMask)` instead of a pin number.  
@@ -199,12 +199,12 @@ The cached register is refreshed by a timed I2C poll in the main loop.
 
 ---
 
-## Memory Analysis
+## 7. Memory Analysis
 
 **ATmega328P (MEGA328P on GeekCreit Uno):**  
 32,256 bytes flash · 2,048 bytes SRAM · 1,024 bytes EEPROM
 
-### Flash (program memory)
+### 7.1 Flash (program memory)
 
 | Component | Bytes (estimated) |
 |-----------|-------------------|
@@ -220,7 +220,7 @@ The cached register is refreshed by a timed I2C poll in the main loop.
 
 Flash is not a concern.
 
-### SRAM (runtime memory) — the tight resource
+### 7.2 SRAM (runtime memory) — the tight resource
 
 | Item | Bytes |
 |------|-------|
@@ -236,7 +236,7 @@ Flash is not a concern.
 | **Estimated total without fix** | **~1,580–1,780** |
 | **Remaining from 2,048** | **~270–470** |
 
-### Critical SRAM fix: F() macro on all string literals
+### 7.3 Critical SRAM fix: F() macro on all string literals
 
 The current code has 30+ `Serial.print("literal string")` calls in `PrintFullState()`
 alone, plus ~15 more in `loop()`. Without the `F()` macro, every quoted string is
@@ -247,12 +247,12 @@ adding new code.** This moves the strings to flash (ample space there) and frees
 ~700–900 bytes of SRAM.
 
 After the F() pass:
-- Estimated SRAM used: **~800–1,000 bytes**
-- Remaining headroom: **~1,000+ bytes** — comfortable margin
+1. Estimated SRAM used: **~800–1,000 bytes**
+2. Remaining headroom: **~1,000+ bytes** — comfortable margin
 
 ---
 
-## EEPROM Layout
+## 8. EEPROM Layout
 
 All writes use `EEPROM.update()` (writes only on value change, preserving write cycles).  
 Magic byte at 0x01 distinguishes a configured chip from a blank/reset chip.
@@ -270,7 +270,7 @@ The Pens state machine stores position in **RAM only** (`IDLE_RETT` / `IDLE_AVVI
 The Dreieskive has no feedback switches, so its last commanded position is stored in
 EEPROM at 0x0A as a display hint only. One write per operator command — negligible wear.
 
-### Region 0: Runtime state (existing)
+### 8.1 Region 0: Runtime state (existing)
 
 | Address | Content | Size |
 |---------|---------|------|
@@ -280,7 +280,7 @@ EEPROM at 0x0A as a display hint only. One write per operator command — neglig
 | 0x0A | Dreieskive last commanded position (no feedback available) | 1 byte |
 | 0x0B–0x0F | Reserved | 5 bytes |
 
-### Region 1: Motor output mapping (Command 1 result)
+### 8.2 Region 1: Motor output mapping (Command 1 result)
 
 Each motor is a **pin pair**: two adjacent MCP23017 output bits that are always driven
 as `01` or `10`. One byte per Pens stores the lower pin of the pair; the upper pin is
@@ -292,7 +292,7 @@ bits [3:0] = bit position of the lower pin.
 | 0x10–0x17 | Motor pin-pair base (lower pin encoding), Penser B–I | 8 bytes |
 | 0x18–0x1F | Polarity: 0 = `01` means Rett, 1 = `10` means Rett, per Pens B–I | 8 bytes |
 
-### Region 2: Pens feedback switch mapping (Command 1 result)
+### 8.3 Region 2: Pens feedback switch mapping (Command 1 result)
 
 Two pins per Pens (Rett end-stop + Avvik end-stop). Each pin encoded as 1 byte:
 bits [6:5] = chip index, bit [4] = port (0=A, 1=B), bits [3:0] = bit position.
@@ -304,20 +304,20 @@ Special value `0xFF` = not yet configured.
 | 0x28–0x2F | Avvik end-stop pin encoding, Penser B–I | 8 bytes |
 | 0x30–0x37 | Rett/Avvik polarity flags B–I (0=normal, 1=inverted) | 8 bytes |
 
-### Region 3: Manual switch (operator panel) mapping (Command 2 result)
+### 8.4 Region 3: Manual switch (operator panel) mapping (Command 2 result)
 
 | Address | Content | Size |
 |---------|---------|------|
 | 0x38–0x3F | Manual switch pin encoding, Penser B–I (same 1-byte encoding as above) | 8 bytes |
 
-### Region 4: LED mapping (Command 3 result)
+### 8.5 Region 4: LED mapping (Command 3 result)
 
 | Address | Content | Size |
 |---------|---------|------|
 | 0x40–0x47 | Rett LED pin encoding, Penser B–I | 8 bytes |
 | 0x48–0x4F | Avvik LED pin encoding, Penser B–I | 8 bytes |
 
-### Region 5: Dreieskive and moment switch (Commands D and M result)
+### 8.6 Region 5: Dreieskive and moment switch (Commands D and M result)
 
 | Address | Content | Size |
 |---------|---------|------|
@@ -328,7 +328,7 @@ Special value `0xFF` = not yet configured.
 | 0x54 | Moment button pin encoding | 1 byte |
 | 0x55–0x5F | Reserved | 11 bytes |
 
-### Region 6: LED routing matrix (Command 4 result)
+### 8.7 Region 6: LED routing matrix (Command 4 result)
 
 For each of the 16 Pens indicator LEDs (B_Rett, B_Avvik, C_Rett, … I_Rett, I_Avvik)
 the routing matrix stores up to **four activation conditions**.  
@@ -371,7 +371,7 @@ A bit in neither mask means "don't care" for this condition.
 |---------|---------|------|
 | 0x60–0xEF | LED routing matrix, 16 LEDs × 9 bytes | 144 bytes |
 
-### Summary
+### 8.8 Summary
 
 | Region | Addresses | Bytes used |
 |--------|-----------|-----------|
@@ -386,16 +386,16 @@ A bit in neither mask means "don't care" for this condition.
 
 ---
 
-## Configuration Mode
+## 9. Configuration Mode
 
-### Purpose
+### 9.1 Purpose
 
 Configuration mode allows the physical wiring between motors, Pens feedback switches,
 operator panel switches, and indicator LEDs to be discovered interactively, without
 requiring 100% correct pre-planned wiring. The result is stored in EEPROM so normal
 operation uses the discovered mapping without re-running config.
 
-### Entering Configuration Mode
+### 9.2 Entering Configuration Mode
 
 Send **`C`** on the serial interface at any time. The Arduino acknowledges with a
 config banner and waits for a command.
@@ -409,26 +409,26 @@ Type **`Q`** at any time to exit config mode and return to normal operation.
 The C# companion program handles the user prompts and sends the single-character
 commands; the Arduino only needs to receive them and print short response lines.
 
-### Motor startup initialisation
+### 9.3 Motor startup initialisation
 
 Motor outputs must never be left at `00` or `11`. At every startup:
 
 **Before config has been run** (EEPROM not yet valid):
 
-- Set all motor pin pairs to `01` — an arbitrary safe state.
-- The motors will run in one direction until they hit their end-stops and stall there.
-  This is safe by design for this motor type.
+1. Set all motor pin pairs to `01` — an arbitrary safe state.
+2. The motors will run in one direction until they hit their end-stops and stall there.
+   This is safe by design for this motor type.
 
 **After config has been run** (EEPROM valid):
 
-- Read each manual operator switch (via U7 Port B or direct Arduino pin for Pens B).
-- Use the stored config mapping to determine which bit pattern (`01` or `10`) corresponds
-  to the position the operator switch is commanding.
-- Set each motor pin pair to the correct value immediately on startup.
+1. Read each manual operator switch (via U7 Port B or direct Arduino pin for Pens B).
+2. Use the stored config mapping to determine which bit pattern (`01` or `10`) corresponds
+   to the position the operator switch is commanding.
+3. Set each motor pin pair to the correct value immediately on startup.
 
 ---
 
-### Command `1` — Discover motor ↔ Pens feedback switch linkage
+### 9.4 Command `1` — Discover motor ↔ Pens feedback switch linkage
 
 **Goal:** Find out which motor output pin drives which Pens, and which two feedback
 switch pins belong to each Pens.
@@ -445,29 +445,29 @@ is handled as it is encountered — there is no separate pass for the Dreieskive
 
 2. **If a feedback input changes** → this is a Pens motor. The motor stalls at its new
    end-stop. Report which feedback pins changed to the C# companion.
-   - Operator confirms (`Y`) or skips (`N`).
-   - On `N`: set motor back to `01`, move to the next pair.
-   - On `Y`: store motor pin-pair → feedback pin linkage.
-   - Ask: *"Is the Pens now at Rett or Avvik?"* (`R`/`A`). Store the polarity.
-   - Mark this pair as assigned; move to the next pair.
+   1. Operator confirms (`Y`) or skips (`N`).
+   2. On `N`: set motor back to `01`, move to the next pair.
+   3. On `Y`: store motor pin-pair → feedback pin linkage.
+   4. Ask: *"Is the Pens now at Rett or Avvik?"* (`R`/`A`). Store the polarity.
+   5. Mark this pair as assigned; move to the next pair.
 
 3. **If the timeout expires with no feedback change** → this is the Dreieskive motor
    (rotates continuously, no end-stops).
-   - Report: *"No feedback detected — this is the Dreieskive motor."*
-   - Operator confirms (`Y`).
-   - Ask: *"Is CW direction `01` or `10`?"* — operator jogs the turntable and answers.
-   - Store the Dreieskive motor pin-pair and CW/CCW polarity.
-   - Set this motor to `00` (stopped) and mark it as assigned; move to the next pair.
+   1. Report: *"No feedback detected — this is the Dreieskive motor."*
+   2. Operator confirms (`Y`).
+   3. Ask: *"Is CW direction `01` or `10`?"* — operator jogs the turntable and answers.
+   4. Store the Dreieskive motor pin-pair and CW/CCW polarity.
+   5. Set this motor to `00` (stopped) and mark it as assigned; move to the next pair.
 
 Repeat until all 9 motor pairs have been handled (8 Penser + 1 Dreieskive).
 
 **Safety:**
-- Motor runs until a feedback switch changes — not for a fixed time.
-- A **timeout** (e.g. 30 seconds) stops the motor and reports an error if no switch
-  changes and this is not the expected Dreieskive position — indicates a wiring fault.
-- Emergency stop command **`X`** halts all motor outputs immediately at any point.
+1. Motor runs until a feedback switch changes — not for a fixed time.
+2. A **timeout** (e.g. 30 seconds) stops the motor and reports an error if no switch
+   changes and this is not the expected Dreieskive position — indicates a wiring fault.
+3. Emergency stop command **`X`** halts all motor outputs immediately at any point.
 
-### Command `2` — Discover operator switch ↔ Pens linkage
+### 9.5 Command `2` — Discover operator switch ↔ Pens linkage
 
 **Goal:** Link each physical operator (manual) switch on the panel to the correct Pens
 motor and determine Rett/Avvik orientation.
@@ -478,8 +478,8 @@ motor and determine Rett/Avvik orientation.
 2. Operator types the **Pens letter** (`B`–`I`) to begin that Pens.
 3. C# companion says: *"Flip switch for Pens [X] to Avvik, then back to Rett."*
 4. Arduino monitors all switch inputs and detects which input toggled twice.
-   - Pens B: monitored on direct Arduino pins — straightforward.
-   - Penser C–I: monitored on U7 Port B via I2C poll.
+   1. Pens B: monitored on direct Arduino pins — straightforward.
+   2. Penser C–I: monitored on U7 Port B via I2C poll.
 5. Arduino reports the detected port/pin; operator confirms with `Y` or skips with `N`.
 6. Store the manual switch → Pens linkage.
 
@@ -492,7 +492,7 @@ motor and determine Rett/Avvik orientation.
    and store the polarity.
 10. Move to next Pens letter when done.
 
-### Command `3` — Discover LED ↔ Pens linkage
+### 9.6 Command `3` — Discover LED ↔ Pens linkage
 
 **Goal:** Map each indicator LED on the panel to the correct Pens and position (Rett/Avvik).
 
@@ -502,9 +502,9 @@ motor and determine Rett/Avvik orientation.
    (from Command 2).
 2. Arduino lights **one LED** at a time (all others off).
 3. Operator presses:
-   - **`S`** — *Save*: this LED is the Rett indicator for this Pens.
-   - **`N`** — *Next*: move to the next LED.
-   - **`P`** — *Previous*: step back one LED.
+   1. **`S`** — *Save*: this LED is the Rett indicator for this Pens.
+   2. **`N`** — *Next*: move to the next LED.
+   3. **`P`** — *Previous*: step back one LED.
 4. Once Rett LED is stored, Arduino drives the motor to move the Pens to Avvik.
 5. Repeat LED search for the Avvik indicator; store with `S`.
 6. Move to the next Pens letter.
@@ -513,7 +513,7 @@ motor and determine Rett/Avvik orientation.
 > diverge to the same side track). This case is deferred to a later config pass and
 > handled by allowing the same LED address to be stored for two Penser.
 
-### Command `M` — Discover moment (momentary push) button
+### 9.7 Command `M` — Discover moment (momentary push) button
 
 **Goal:** Find which input pin the momentary signal button is connected to.
 
@@ -527,7 +527,7 @@ motor and determine Rett/Avvik orientation.
 
 ---
 
-### Command `D` — Discover Dreieskive (turntable) manual switch
+### 9.8 Command `D` — Discover Dreieskive (turntable) manual switch
 
 **Goal:** Map the 3-position Dreieskive operator switch (SW6, `SW_SPDT_MSM`) to its
 two input pins, and identify which pin corresponds to CW and CCW.
@@ -552,7 +552,7 @@ one pin LOW.
 > **Note:** `D` within config mode is unambiguous — the top-level `D` (debug) is only
 > available outside config mode.
 
-### Dreieskive motor control
+### 9.9 Dreieskive motor control
 
 The Dreieskive (turntable) uses the same two-pin H-bridge output as the Pens motors,
 but it has **three valid output states** because the turntable must be able to stop:
@@ -569,11 +569,11 @@ This is the only motor in the system where `00` is a legal runtime output.
 `11` remains illegal for all motors (H-bridge shoot-through).
 
 **Runtime loop behaviour:**
-- Each iteration reads the Dreieskive switch pins (via U2 Port A).
-- Both pins HIGH → middle → output `00` (stop).
-- CW pin LOW → output the stored CW pattern.
-- CCW pin LOW → output the stored CCW pattern.
-- Both pins LOW simultaneously → treated as a fault; output `00` (safe stop).
+1. Each iteration reads the Dreieskive switch pins (via U2 Port A).
+2. Both pins HIGH → middle → output `00` (stop).
+3. CW pin LOW → output the stored CW pattern.
+4. CCW pin LOW → output the stored CCW pattern.
+5. Both pins LOW simultaneously → treated as a fault; output `00` (safe stop).
 
 The last commanded direction is stored in EEPROM (Region 0, address 0x0A) as a display
 hint only — `0x00` = CW, `0x01` = CCW, `0xFF` = middle/unknown. This is written on
@@ -581,7 +581,7 @@ each direction change (low write rate; one per operator command).
 
 ---
 
-### Command `R` — Reset (erase) all configuration from EEPROM
+### 9.10 Command `R` — Reset (erase) all configuration from EEPROM
 
 Sends a single `R` character in config mode. Arduino clears all Regions 1–6 (motor,
 switch, LED, routing matrix) and resets the config magic byte. Runtime state (Region 0)
@@ -589,7 +589,7 @@ is unaffected. The operator must re-run Commands 1–4 after a reset.
 
 ---
 
-### Command `4` — Upload / download LED routing matrix
+### 9.11 Command `4` — Upload / download LED routing matrix
 
 **Goal:** Store and retrieve the per-LED conditional lighting logic in EEPROM.  
 This replaces the simple 1-to-1 (switch position = LED) mapping with routing-aware
@@ -701,7 +701,7 @@ against a 10 ms loop period. (Cache the matrix in RAM if this proves too slow in
 
 ---
 
-### Configuration State Machine
+### 9.12 Configuration State Machine
 
 ```
 NORMAL_RUN
@@ -738,7 +738,7 @@ NORMAL_RUN
        └─ 'Q' ──► NORMAL_RUN
 ```
 
-### Startup LED snake animation
+### 9.13 Startup LED snake animation
 
 Immediately after hardware initialisation and before entering the main loop, the Arduino
 runs a brief LED snake animation across all 16 Pens indicator LEDs. This provides a
@@ -755,7 +755,7 @@ H_Rett → H_Avvik → I_Rett → I_Avvik → (wrap) → B_Rett → ...
 
 At each step, only the current LED is lit; all others are off.
 
-### `snakeLeds` — shared function
+### 9.14 `snakeLeds` — shared function
 
 Both the startup animation and the Debug `L` command use the **same function**:
 
@@ -781,14 +781,14 @@ panel from Pens B to Pens I.
 
 ---
 
-### Debug Mode — `D`
+### 9.15 Debug Mode — `D`
 
 Sending **`D`** enters debug mode. Normal signal and Pens logic is suspended.  
 The existing hardware debug button (D13) continues to work as before for the 6 signal
 lamp LEDs only; the serial debug mode extends coverage to all 16 **Pens indicator LEDs**
 (via U7 and U2 on I2C).
 
-#### Sub-commands in debug mode
+#### 9.15.1 Sub-commands in debug mode
 
 | Command | Action |
 |---------|--------|
@@ -801,18 +801,18 @@ lamp LEDs only; the serial debug mode extends coverage to all 16 **Pens indicato
 
 ---
 
-### C# Companion Program
+### 9.16 C# Companion Program
 
 A minimal command-line (console) application on the PC:
 
-- Opens the Arduino's COM port at 115200 baud.
-- Reads lines printed by the Arduino and displays them.
-- Sends single-character commands based on keystrokes or simple menu choices.
-- Manages the high-level prompting logic (e.g. *"Move all switches to Rett, then press Enter"*)
-  so the Arduino only needs to handle low-level detection and storage.
-- No GUI required — a plain `Console.ReadKey()` / `Console.WriteLine()` loop is sufficient.
+1. Opens the Arduino's COM port at 115200 baud.
+2. Reads lines printed by the Arduino and displays them.
+3. Sends single-character commands based on keystrokes or simple menu choices.
+4. Manages the high-level prompting logic (e.g. *"Move all switches to Rett, then press Enter"*)
+   so the Arduino only needs to handle low-level detection and storage.
+5. No GUI required — a plain `Console.ReadKey()` / `Console.WriteLine()` loop is sufficient.
 
-#### Top-level menu (C# side)
+#### 9.16.1 Top-level menu (C# side)
 
 ```
 D  — Debug mode     (LED all-on test, LED loop test)
@@ -824,7 +824,7 @@ Q  — Quit
 Communication is one-directional in terms of intelligence: Arduino detects and stores;
 C# program guides the human operator.
 
-#### Top-level menu additions for routing matrix
+#### 9.16.2 Top-level menu additions for routing matrix
 
 ```
 D  — Debug mode
@@ -850,7 +850,7 @@ between sites.
 
 ---
 
-## Pens Feedback Switch Encoding
+## 10. Pens Feedback Switch Encoding
 
 Each Pens has **two feedback input pins** on the MCP23017 (U5 Port A, two pins per
 Pens). The MCP23017 internal pull-ups hold both pins HIGH when no switch is active.
@@ -867,18 +867,18 @@ Reading the two bits as `[AvvikPin, RettPin]`:
 | `01` | **Avvik** | Avvik end-stop closed (AvvikPin LOW), Rett end-stop open |
 | `00` | **Fault** | Both pins pulled LOW — indicates a short circuit or wiring failure |
 
-### Implications for software
+### 10.1 Implications for software
 
-- Both pins for a given Pens must be read and evaluated together as a 2-bit value.
-- Debouncing is applied per pin independently (using `DebouncedBit`), then the two
-  stable values are combined to determine the 3-state position.
-- The `00` (Fault) state must be detected and reported; the motor must be stopped
-  immediately and the Pens state machine should enter a FAULT state that blocks
-  further motor commands until the fault is cleared.
-- The state machine only considers a Pens "arrived" when the correct bit pattern has
-  been stable for the debounce period — not on the raw reading.
+1. Both pins for a given Pens must be read and evaluated together as a 2-bit value.
+2. Debouncing is applied per pin independently (using `DebouncedBit`), then the two
+   stable values are combined to determine the 3-state position.
+3. The `00` (Fault) state must be detected and reported; the motor must be stopped
+   immediately and the Pens state machine should enter a FAULT state that blocks
+   further motor commands until the fault is cleared.
+4. The state machine only considers a Pens "arrived" when the correct bit pattern has
+   been stable for the debounce period — not on the raw reading.
 
-### Pens state machine states (revised)
+### 10.2 Pens state machine states (revised)
 
 | State | Description |
 |-------|-------------|
@@ -891,7 +891,7 @@ Reading the two bits as `[AvvikPin, RettPin]`:
 
 ---
 
-## Recommended Implementation Order
+## 11. Recommended Implementation Order
 
 | Step | Task | Notes |
 |------|------|-------|
@@ -914,16 +914,16 @@ Reading the two bits as `[AvvikPin, RettPin]`:
 
 ---
 
-## Notes
+## 12. Notes
 
-- I2C is polled, not interrupt-driven. The MCP23017 INTA/INTB pins are wired with
-  10K pull-ups on both boards but no free Arduino interrupt pin is available without
-  reassigning Train (D2) or PBA (D3). Polling every 10 ms is sufficient for human-
-  operated switches and slow switch motors.
-- The user says "I2S interface using SDA and SCK" — this is I2C (Inter-Integrated
-  Circuit). MCP23017 pin 12 = SCL, pin 13 = SDA. "SCK" in the schematic label refers
-  to SCL.
-- Penser C, D, E–I end-position feedback is all read via U5 (I2C). Pens B retains
-  two direct Arduino pins (the former SCC=D6 and SCD=A3, freed by moving C and D to U5).
-  The original DualSignal board had only single-level detection; all Penser now have
-  full 3-level detection (Rett / InBetween / Avvik / Fault).
+1. I2C is polled, not interrupt-driven. The MCP23017 INTA/INTB pins are wired with
+   10K pull-ups on both boards but no free Arduino interrupt pin is available without
+   reassigning Train (D2) or PBA (D3). Polling every 10 ms is sufficient for human-
+   operated switches and slow switch motors.
+2. The user says "I2S interface using SDA and SCK" — this is I2C (Inter-Integrated
+   Circuit). MCP23017 pin 12 = SCL, pin 13 = SDA. "SCK" in the schematic label refers
+   to SCL.
+3. Penser C, D, E–I end-position feedback is all read via U5 (I2C). Pens B retains
+   two direct Arduino pins (the former SCC=D6 and SCD=A3, freed by moving C and D to U5).
+   The original DualSignal board had only single-level detection; all Penser now have
+   full 3-level detection (Rett / InBetween / Avvik / Fault).

@@ -1,0 +1,2059 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.10.2" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Plan: Extending LysKontroll to Control Penser (B–I)</title>
+  <style>
+
+html {
+color: #1a1a1a;
+background-color: #fdfdfd;
+}
+body {
+margin: 0 auto;
+max-width: 36em;
+padding-left: 50px;
+padding-right: 50px;
+padding-top: 50px;
+padding-bottom: 50px;
+hyphens: auto;
+overflow-wrap: break-word;
+text-rendering: optimizeLegibility;
+font-kerning: normal;
+}
+@media (max-width: 600px) {
+body {
+font-size: 0.9em;
+padding: 12px;
+}
+h1 {
+font-size: 1.8em;
+}
+}
+@media print {
+html {
+background-color: white;
+}
+body {
+background-color: transparent;
+color: black;
+}
+p, h2, h3 {
+orphans: 3;
+widows: 3;
+}
+h2, h3, h4 {
+page-break-after: avoid;
+}
+}
+p {
+margin: 1em 0;
+}
+a {
+color: #1a1a1a;
+}
+a:visited {
+color: #1a1a1a;
+}
+img {
+max-width: 100%;
+}
+svg {
+height: auto;
+max-width: 100%;
+}
+h1, h2, h3, h4, h5, h6 {
+margin-top: 1.4em;
+}
+h5, h6 {
+font-size: 1em;
+font-style: italic;
+}
+h6 {
+font-weight: normal;
+}
+ol, ul {
+padding-left: 1.7em;
+margin-top: 1em;
+}
+li > ol, li > ul {
+margin-top: 0;
+}
+blockquote {
+margin: 1em 0 1em 1.7em;
+padding-left: 1em;
+border-left: 2px solid #e6e6e6;
+color: #606060;
+}
+code {
+white-space: pre-wrap;
+font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+font-size: 85%;
+margin: 0;
+hyphens: manual;
+}
+pre {
+margin: 1em 0;
+overflow: auto;
+}
+pre code {
+padding: 0;
+overflow: visible;
+overflow-wrap: normal;
+}
+.sourceCode {
+background-color: transparent;
+overflow: visible;
+}
+hr {
+border: none;
+border-top: 1px solid #1a1a1a;
+height: 1px;
+margin: 1em 0;
+}
+table {
+margin: 1em 0;
+border-collapse: collapse;
+width: 100%;
+overflow-x: auto;
+display: block;
+font-variant-numeric: lining-nums tabular-nums;
+}
+table caption {
+margin-bottom: 0.75em;
+}
+tbody {
+margin-top: 0.5em;
+border-top: 1px solid #1a1a1a;
+border-bottom: 1px solid #1a1a1a;
+}
+th {
+border-top: 1px solid #1a1a1a;
+padding: 0.25em 0.5em 0.25em 0.5em;
+}
+td {
+padding: 0.125em 0.5em 0.25em 0.5em;
+}
+header {
+margin-bottom: 4em;
+text-align: center;
+}
+#TOC li {
+list-style: none;
+}
+#TOC ul {
+padding-left: 1.3em;
+}
+#TOC > ul {
+padding-left: 0;
+}
+#TOC a:not(:hover) {
+text-decoration: none;
+}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Plan: Extending LysKontroll to Control Penser
+(B–I)</h1>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#1-overview" id="toc-1-overview">1. Overview</a></li>
+<li><a href="#2-hardware-summary" id="toc-2-hardware-summary">2.
+Hardware Summary</a>
+<ul>
+<li><a href="#21-new-boards-and-mcp23017-assignments" id="toc-21-new-boards-and-mcp23017-assignments">2.1 New boards and
+MCP23017 assignments</a>
+<ul>
+<li><a href="#211-switchmotors-board" id="toc-211-switchmotors-board">2.1.1 SwitchMotors board</a></li>
+<li><a href="#212-ledandswitches-board" id="toc-212-ledandswitches-board">2.1.2 LedAndSwitches board</a></li>
+</ul></li>
+</ul></li>
+<li><a href="#3-pens-feedback--where-each-pens-is-read" id="toc-3-pens-feedback--where-each-pens-is-read">3. Pens Feedback —
+Where Each Pens Is Read</a>
+<ul>
+<li><a href="#31-original-dualsignal-board-arduino-direct-pins" id="toc-31-original-dualsignal-board-arduino-direct-pins">3.1 Original
+DualSignal board (Arduino direct pins)</a></li>
+<li><a href="#32-updated-arrangement-3-level-detection-everywhere" id="toc-32-updated-arrangement-3-level-detection-everywhere">3.2 Updated
+arrangement (3-level detection everywhere)</a></li>
+<li><a href="#33-arduino-pin-cascade-for-pens-b" id="toc-33-arduino-pin-cascade-for-pens-b">3.3 Arduino pin cascade for
+Pens B</a></li>
+<li><a href="#34-impact-on-existing-signal-lamp-logic" id="toc-34-impact-on-existing-signal-lamp-logic">3.4 Impact on existing
+signal lamp logic</a></li>
+</ul></li>
+<li><a href="#4-critical-pin-conflict--must-fix-before-any-new-code" id="toc-4-critical-pin-conflict--must-fix-before-any-new-code">4.
+Critical Pin Conflict — Must Fix Before Any New Code</a>
+<ul>
+<li><a href="#41-resolution" id="toc-41-resolution">4.1
+Resolution</a></li>
+</ul></li>
+<li><a href="#5-libraries-required" id="toc-5-libraries-required">5.
+Libraries Required</a>
+<ul>
+<li><a href="#51-custom-mcp23017-driver--three-operations-needed" id="toc-51-custom-mcp23017-driver--three-operations-needed">5.1 Custom
+MCP23017 driver — three operations needed</a></li>
+</ul></li>
+<li><a href="#6-software-architecture" id="toc-6-software-architecture">6. Software Architecture</a>
+<ul>
+<li><a href="#61-new-debouncedbit-class" id="toc-61-new-debouncedbit-class">6.1 New <code>DebouncedBit</code>
+class</a></li>
+</ul></li>
+<li><a href="#7-memory-analysis" id="toc-7-memory-analysis">7. Memory
+Analysis</a>
+<ul>
+<li><a href="#71-flash-program-memory" id="toc-71-flash-program-memory">7.1 Flash (program memory)</a></li>
+<li><a href="#72-sram-runtime-memory--the-tight-resource" id="toc-72-sram-runtime-memory--the-tight-resource">7.2 SRAM (runtime
+memory) — the tight resource</a></li>
+<li><a href="#73-critical-sram-fix-f-macro-on-all-string-literals" id="toc-73-critical-sram-fix-f-macro-on-all-string-literals">7.3
+Critical SRAM fix: F() macro on all string literals</a></li>
+</ul></li>
+<li><a href="#8-eeprom-layout" id="toc-8-eeprom-layout">8. EEPROM
+Layout</a>
+<ul>
+<li><a href="#81-region-0-runtime-state-existing" id="toc-81-region-0-runtime-state-existing">8.1 Region 0: Runtime state
+(existing)</a></li>
+<li><a href="#82-region-1-motor-output-mapping-command-1-result" id="toc-82-region-1-motor-output-mapping-command-1-result">8.2 Region 1:
+Motor output mapping (Command 1 result)</a></li>
+<li><a href="#83-region-2-pens-feedback-switch-mapping-command-1-result" id="toc-83-region-2-pens-feedback-switch-mapping-command-1-result">8.3
+Region 2: Pens feedback switch mapping (Command 1 result)</a></li>
+<li><a href="#84-region-3-manual-switch-operator-panel-mapping-command-2-result" id="toc-84-region-3-manual-switch-operator-panel-mapping-command-2-result">8.4
+Region 3: Manual switch (operator panel) mapping (Command 2
+result)</a></li>
+<li><a href="#85-region-4-led-mapping-command-3-result" id="toc-85-region-4-led-mapping-command-3-result">8.5 Region 4: LED
+mapping (Command 3 result)</a></li>
+<li><a href="#86-region-5-dreieskive-and-moment-switch-commands-d-and-m-result" id="toc-86-region-5-dreieskive-and-moment-switch-commands-d-and-m-result">8.6
+Region 5: Dreieskive and moment switch (Commands D and M
+result)</a></li>
+<li><a href="#87-region-6-led-routing-matrix-command-4-result" id="toc-87-region-6-led-routing-matrix-command-4-result">8.7 Region 6:
+LED routing matrix (Command 4 result)</a></li>
+<li><a href="#88-summary" id="toc-88-summary">8.8 Summary</a></li>
+</ul></li>
+<li><a href="#9-configuration-mode" id="toc-9-configuration-mode">9.
+Configuration Mode</a>
+<ul>
+<li><a href="#91-purpose" id="toc-91-purpose">9.1 Purpose</a></li>
+<li><a href="#92-entering-configuration-mode" id="toc-92-entering-configuration-mode">9.2 Entering Configuration
+Mode</a></li>
+<li><a href="#93-motor-startup-initialisation" id="toc-93-motor-startup-initialisation">9.3 Motor startup
+initialisation</a></li>
+<li><a href="#94-command-1--discover-motor--pens-feedback-switch-linkage" id="toc-94-command-1--discover-motor--pens-feedback-switch-linkage">9.4
+Command <code>1</code> — Discover motor ↔︎ Pens feedback switch
+linkage</a></li>
+<li><a href="#95-command-2--discover-operator-switch--pens-linkage" id="toc-95-command-2--discover-operator-switch--pens-linkage">9.5
+Command <code>2</code> — Discover operator switch ↔︎ Pens
+linkage</a></li>
+<li><a href="#96-command-3--discover-led--pens-linkage" id="toc-96-command-3--discover-led--pens-linkage">9.6 Command
+<code>3</code> — Discover LED ↔︎ Pens linkage</a></li>
+<li><a href="#97-command-m--discover-moment-momentary-push-button" id="toc-97-command-m--discover-moment-momentary-push-button">9.7 Command
+<code>M</code> — Discover moment (momentary push) button</a></li>
+<li><a href="#98-command-d--discover-dreieskive-turntable-manual-switch" id="toc-98-command-d--discover-dreieskive-turntable-manual-switch">9.8
+Command <code>D</code> — Discover Dreieskive (turntable) manual
+switch</a></li>
+<li><a href="#99-dreieskive-motor-control" id="toc-99-dreieskive-motor-control">9.9 Dreieskive motor
+control</a></li>
+<li><a href="#910-command-r--reset-erase-all-configuration-from-eeprom" id="toc-910-command-r--reset-erase-all-configuration-from-eeprom">9.10
+Command <code>R</code> — Reset (erase) all configuration from
+EEPROM</a></li>
+<li><a href="#911-command-4--upload--download-led-routing-matrix" id="toc-911-command-4--upload--download-led-routing-matrix">9.11 Command
+<code>4</code> — Upload / download LED routing matrix</a></li>
+<li><a href="#912-configuration-state-machine" id="toc-912-configuration-state-machine">9.12 Configuration State
+Machine</a></li>
+<li><a href="#913-startup-led-snake-animation" id="toc-913-startup-led-snake-animation">9.13 Startup LED snake
+animation</a></li>
+<li><a href="#914-snakeleds--shared-function" id="toc-914-snakeleds--shared-function">9.14 <code>snakeLeds</code> —
+shared function</a></li>
+<li><a href="#915-debug-mode--d" id="toc-915-debug-mode--d">9.15 Debug
+Mode — <code>D</code></a>
+<ul>
+<li><a href="#9151-sub-commands-in-debug-mode" id="toc-9151-sub-commands-in-debug-mode">9.15.1 Sub-commands in debug
+mode</a></li>
+</ul></li>
+<li><a href="#916-c-companion-program" id="toc-916-c-companion-program">9.16 C# Companion Program</a>
+<ul>
+<li><a href="#9161-top-level-menu-c-side" id="toc-9161-top-level-menu-c-side">9.16.1 Top-level menu (C#
+side)</a></li>
+<li><a href="#9162-top-level-menu-additions-for-routing-matrix" id="toc-9162-top-level-menu-additions-for-routing-matrix">9.16.2
+Top-level menu additions for routing matrix</a></li>
+</ul></li>
+</ul></li>
+<li><a href="#10-pens-feedback-switch-encoding" id="toc-10-pens-feedback-switch-encoding">10. Pens Feedback Switch
+Encoding</a>
+<ul>
+<li><a href="#101-implications-for-software" id="toc-101-implications-for-software">10.1 Implications for
+software</a></li>
+<li><a href="#102-pens-state-machine-states-revised" id="toc-102-pens-state-machine-states-revised">10.2 Pens state machine
+states (revised)</a></li>
+</ul></li>
+<li><a href="#11-recommended-implementation-order" id="toc-11-recommended-implementation-order">11. Recommended
+Implementation Order</a></li>
+<li><a href="#12-notes" id="toc-12-notes">12. Notes</a></li>
+</ul>
+</nav>
+<h1 id="1-overview">1. Overview</h1>
+<p>Extend the existing signal-lamp controller (Fossli–Vestli) to also
+drive 8 railroad switches (Penser B–I) via two new I2C expansion boards,
+each carrying two MCP23017 16-bit I/O expanders.</p>
+<hr />
+<h1 id="2-hardware-summary">2. Hardware Summary</h1>
+<h2 id="21-new-boards-and-mcp23017-assignments">2.1 New boards and
+MCP23017 assignments</h2>
+<h3 id="211-switchmotors-board">2.1.1 SwitchMotors board</h3>
+<table>
+<thead>
+<tr>
+<th>Chip</th>
+<th>I2C Address</th>
+<th>Port B</th>
+<th>Port A</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U1</td>
+<td>0x22</td>
+<td>OUTPUT: Motor drive M-B through M-I → H-bridge boards (×5)</td>
+<td>OUTPUT: Second direction pin per motor (H-bridge needs 2
+pins/motor)</td>
+</tr>
+<tr>
+<td>U5</td>
+<td>0x25</td>
+<td>OUTPUT: GPB0 = Dreieskive motor; GPB1–6 = Pens C feedback (2 pins) +
+Pens D feedback (2 pins) + Pens I feedback (2 pins) via J2 terminal</td>
+<td>INPUT: GPA0–7 = end-position feedback (Rett + Avvik) for Penser E,
+F, G, H (8 pins, 2 per Pens) via J14 terminal</td>
+</tr>
+</tbody>
+</table>
+<p>Each Pens motor is controlled by <strong>two adjacent MCP23017 output
+pins</strong> (e.g. GPB0 + GPB1 for M-B). Only two bit patterns are
+legal:</p>
+<table>
+<thead>
+<tr>
+<th>Bit pattern [pin_high, pin_low]</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>01</code></td>
+<td>Motor runs / holds in direction A</td>
+</tr>
+<tr>
+<td><code>10</code></td>
+<td>Motor runs / holds in direction B</td>
+</tr>
+<tr>
+<td><code>00</code></td>
+<td><strong>Illegal</strong> — no drive</td>
+</tr>
+<tr>
+<td><code>11</code></td>
+<td><strong>Illegal</strong> — short circuit through H-bridge</td>
+</tr>
+</tbody>
+</table>
+<p>Using two pins this way eliminates the need for an external inverter
+component on the board. The motor output must <strong>always</strong> be
+<code>01</code> or <code>10</code> — never <code>00</code> or
+<code>11</code>.<br />
+<strong>Exception: the Dreieskive motor</strong> — see <a href="#dreieskive-motor-control">Dreieskive motor control</a> below.</p>
+<p>These are slow-running switch motors (Tortoise-type or similar) that
+stall safely against the mechanical end-stop and hold position under
+continuous power. The output pins stay set at <code>01</code> or
+<code>10</code> even after the Pens arrives; the motor simply stalls. To
+reverse, flip the two bits.</p>
+<p>8 Penser × 2 pins = 16 pins → one full MCP23017 (U1). Note, we don&#39;t
+know which motor/pens is connected to which ports, except that both
+polarity pins for a motor is connected together in pairs of pins.
+Otherwise, the motor assignments are controlled through the
+configuration.</p>
+<p>On U5, B0 and B1 connects to dreieskive motor. Ports B2-B7 plus A0 to
+A7 connects to feedback switches from the penses. Again, they are
+connected in pairs, so Rett and Avvik is connected to a pair of pins
+that are adjacent to each other. Otherwise we don&#39;t know which pens
+switch feedback is connected to which port. THis is again controlled by
+the configuration.</p>
+<h3 id="212-ledandswitches-board">2.1.2 LedAndSwitches board</h3>
+<table>
+<thead>
+<tr>
+<th>Chip</th>
+<th>I2C Address</th>
+<th>Port B</th>
+<th>Port A</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U7</td>
+<td>0x20</td>
+<td>INPUT: Physical operator panel switches 1–8</td>
+<td>OUTPUT: Indicator LEDs 1–8 (330Ω series resistors)</td>
+</tr>
+<tr>
+<td>U2</td>
+<td>0x21</td>
+<td>OUTPUT: Indicator LEDs 9–16 (330Ω series resistors)</td>
+<td>INPUT: SW3 (momentary push Signal), SW6 (Dreieskive SPDT), SW9 (SPST
+panel switch 9)</td>
+</tr>
+</tbody>
+</table>
+<p>Per Pens:</p>
+<ol type="1">
+<li>2 indicator LEDs (Rett + Avvik) → 16 LEDs total across U7 Port A and
+U2 Port B</li>
+<li>1 operator panel switch → 8 switches on U7 Port B</li>
+<li>2 end-position feedback switches per Pens (Rett + Avvik, 3-level
+detection) → U5 (C, D, E–I) or Arduino direct pins (B)</li>
+</ol>
+<p>All four MCP23017 chips share the same I2C bus (SDA/SCL).</p>
+<hr />
+<h1 id="3-pens-feedback--where-each-pens-is-read">3. Pens Feedback —
+Where Each Pens Is Read</h1>
+<h2 id="31-original-dualsignal-board-arduino-direct-pins">3.1 Original
+DualSignal board (Arduino direct pins)</h2>
+<p>The original board had single-level detection only (one switch per
+Pens, two states: reached or not). Penser B, C, D were wired directly to
+Arduino analog/digital pins, read as <code>SCA</code>–<code>SCD</code>
+in the current code. One-pin detection means the code could only tell
+&quot;arrived&quot; vs &quot;not arrived&quot; with no InBetween state.</p>
+<h2 id="32-updated-arrangement-3-level-detection-everywhere">3.2 Updated
+arrangement (3-level detection everywhere)</h2>
+<table>
+<thead>
+<tr>
+<th>Pens</th>
+<th>Feedback read via</th>
+<th>Pins</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B</td>
+<td>Arduino direct</td>
+<td>2 Arduino pins (see below)</td>
+<td>3-level; both Rett and Avvik end-stops on Uno</td>
+</tr>
+<tr>
+<td>C</td>
+<td>U5 (0x25) Port B</td>
+<td>GPB3 + GPB4 via J2 terminal</td>
+<td>Moved from Arduino; now 3-level</td>
+</tr>
+<tr>
+<td>D</td>
+<td>U5 (0x25) Port B</td>
+<td>GPB5 + GPB6 via J2 terminal</td>
+<td>Moved from Arduino; now 3-level</td>
+</tr>
+<tr>
+<td>E</td>
+<td>U5 (0x25) Port A</td>
+<td>GPA0 + GPA1 via J14</td>
+<td>3-level</td>
+</tr>
+<tr>
+<td>F</td>
+<td>U5 (0x25) Port A</td>
+<td>GPA2 + GPA3 via J14</td>
+<td>3-level</td>
+</tr>
+<tr>
+<td>G</td>
+<td>U5 (0x25) Port A</td>
+<td>GPA4 + GPA5 via J14</td>
+<td>3-level</td>
+</tr>
+<tr>
+<td>H</td>
+<td>U5 (0x25) Port A</td>
+<td>GPA6 + GPA7 via J14</td>
+<td>3-level</td>
+</tr>
+<tr>
+<td>I</td>
+<td>U5 (0x25) Port B</td>
+<td>GPB1 + GPB2 via J14</td>
+<td>3-level</td>
+</tr>
+</tbody>
+</table>
+<h2 id="33-arduino-pin-cascade-for-pens-b">3.3 Arduino pin cascade for
+Pens B</h2>
+<p>Moving C and D off the Arduino frees the two pins they previously
+occupied (SCC = D6 and SCD = A3 in the current <code>Pins</code>
+struct). Those two pins are repurposed for Pens B&#39;s 3-level
+detection:</p>
+<table>
+<thead>
+<tr>
+<th>New role</th>
+<th>Arduino pin</th>
+<th>Former role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pens B — Rett end-stop</td>
+<td>To be confirmed</td>
+<td>Was SCC (D6) or SCD (A3)</td>
+</tr>
+<tr>
+<td>Pens B — Avvik end-stop</td>
+<td>To be confirmed</td>
+<td>Was SCC (D6) or SCD (A3)</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>Action required:</strong> Confirm exact pin assignment for
+Pens B Rett and Avvik with the updated wiring diagram before coding. The
+freed pins are D6 and A3; one or both of the existing B-related pins
+(SCA D5, SCB A2) may also be involved or repurposed.</p>
+</blockquote>
+<h2 id="34-impact-on-existing-signal-lamp-logic">3.4 Impact on existing
+signal lamp logic</h2>
+<p>The current <code>loop()</code> reads <code>SCC</code> (D6) and
+<code>SCD</code> (A3) as <code>sccClosed</code> and
+<code>scdClosed</code>, and uses them in
+<code>ApplyNormalOutputs()</code> for signal B Green 2
+(<code>bCanBeGreen &amp;&amp; sccClosed &amp;&amp; scdClosed</code>).
+Similarly <code>SCB</code> (A2) as <code>scbClosed</code> gates all
+green outputs.</p>
+<p>After this change:</p>
+<ol type="1">
+<li><strong><code>sccClosed</code> and <code>scdClosed</code></strong>
+can no longer be read from Arduino pins — they must be derived from Pens
+C and D state read via I2C from U5.</li>
+<li>A Pens counts as &quot;closed&quot; for signal logic when its state machine is
+in <code>IDLE_RETT</code> or <code>IDLE_AVVIK</code> (i.e. confirmed at
+an endpoint), <strong>not</strong> while <code>UNKNOWN</code>,
+<code>MOVING_*</code>, or <code>FAULT</code>.</li>
+<li><strong><code>scbClosed</code></strong> (currently A2) must also be
+re-evaluated once the exact Pens-to-pin mapping for B is confirmed.</li>
+</ol>
+<p>This means the signal lamp code (<code>ApplyNormalOutputs</code> /
+<code>ApplyNormalOutputsSlowly</code>) must be updated to take its
+switch states from the Pens state machines rather than direct
+<code>digitalRead</code> calls. The logical meaning of the switch states
+does not change — only the source of the data.</p>
+<hr />
+<h1 id="4-critical-pin-conflict--must-fix-before-any-new-code">4.
+Critical Pin Conflict — Must Fix Before Any New Code</h1>
+<p>The Arduino Uno uses <strong>A4 = SDA</strong> and <strong>A5 =
+SCL</strong> for I2C.<br />
+Both pins are currently occupied:</p>
+<table>
+<thead>
+<tr>
+<th>Pin</th>
+<th>Current use</th>
+<th>Problem</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A4</td>
+<td>Debug button (<code>Pins::Debug</code>, <code>g_btnDbg</code>)</td>
+<td>Blocks SDA</td>
+</tr>
+<tr>
+<td>A5</td>
+<td>SerialEnable jumper (<code>Pins::SerialEnable</code>)</td>
+<td>Blocks SCL</td>
+</tr>
+</tbody>
+</table>
+<p>When coding assume these are free.</p>
+<h2 id="41-resolution">4.1 Resolution</h2>
+<ol type="1">
+<li><p><strong>Debug button → move to D13.</strong><br />
+D13 is listed in the README as unused (built-in LED is a bonus visual
+indicator).<br />
+Change: <code>static const uint8_t Debug = 13;</code></p></li>
+<li><p><strong>SerialEnable on A5 → remove from code.</strong><br />
+<code>Pins::SerialEnable</code> is defined but never read in
+<code>setup()</code> or <code>loop()</code>.<br />
+Serial output is controlled solely by the compile-time
+<code>#define SERIAL_MONITOR_ENABLED</code>.<br />
+The pin and its pullup can simply be deleted.</p></li>
+<li><p><strong>A4 → SDA, A5 → SCL</strong> are then free for
+I2C.</p></li>
+</ol>
+<p>Hardware change required: re-wire the debug button from A4 to D13 on
+the existing board.</p>
+<hr />
+<h1 id="5-libraries-required">5. Libraries Required</h1>
+<table>
+<thead>
+<tr>
+<th>Library</th>
+<th>Source</th>
+<th>Purpose</th>
+<th>Flash impact</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Wire.h</code></td>
+<td>Arduino built-in (no install needed)</td>
+<td>I2C master communication to MCP23017 chips</td>
+<td>~1,800 bytes</td>
+</tr>
+<tr>
+<td><code>EEPROM.h</code></td>
+<td>Already included</td>
+<td>State persistence</td>
+<td>already counted</td>
+</tr>
+<tr>
+<td>Custom MCP23017 driver</td>
+<td>Write ~60-line lightweight wrapper</td>
+<td>Avoids Adafruit MCP23017 + Adafruit_BusIO (~3 KB overhead); only
+three operations needed</td>
+<td>~600 bytes</td>
+</tr>
+</tbody>
+</table>
+<h2 id="51-custom-mcp23017-driver--three-operations-needed">5.1 Custom
+MCP23017 driver — three operations needed</h2>
+<div class="sourceCode" id="cb1"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span>  mcp_write_reg<span class="op">(</span><span class="dt">uint8_t</span> addr<span class="op">,</span> <span class="dt">uint8_t</span> reg<span class="op">,</span> <span class="dt">uint8_t</span> val<span class="op">);</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="dt">uint8_t</span> mcp_read_reg<span class="op">(</span><span class="dt">uint8_t</span> addr<span class="op">,</span> <span class="dt">uint8_t</span> reg<span class="op">);</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span>  mcp_set_direction<span class="op">(</span><span class="dt">uint8_t</span> addr<span class="op">,</span> <span class="dt">uint8_t</span> port<span class="op">,</span> <span class="dt">uint8_t</span> dir_mask<span class="op">);</span> <span class="co">// 0=output, 1=input</span></span></code></pre></div>
+<hr />
+<h1 id="6-software-architecture">6. Software Architecture</h1>
+<pre><code>loop()
+ ├── Read I2C inputs (polled every ~10 ms)
+ │    ├── U7 Port B  → panel operator switch states (one per Pens)
+ │    └── U5 Port A  → end-position feedback (Rett/Avvik reached)
+ │
+ ├── Debounce all new inputs
+ │    └── DebouncedBit class  (same IIR leaky-integrator algorithm as existing
+ │                             DebouncedActiveLow, but operates on a cached
+ │                             register byte + bit mask instead of an Arduino pin)
+ │
+ ├── Pens state machine  (8 instances, one per Pens B–I)
+ │    ├── IDLE
+ │    ├── MOVING_TO_RETT   (motor runs until Rett end-switch fires)
+ │    └── MOVING_TO_AVVIK  (motor runs until Avvik end-switch fires)
+ │
+ ├── Motor output writes → U1 (0x22) via I2C  (only on state change)
+ │
+ ├── LED output writes   → U7 Port A + U2 Port B via I2C  (reflect actual position)
+ │
+ └── Existing signal-lamp logic  (unchanged)</code></pre>
+<h2 id="61-new-debouncedbit-class">6.1 New <code>DebouncedBit</code>
+class</h2>
+<p>Wraps the same leaky-integrator + Schmitt trigger as
+<code>DebouncedActiveLow</code>, but takes
+<code>(uint8_t cachedRegister, uint8_t bitMask)</code> instead of a pin
+number.<br />
+The cached register is refreshed by a timed I2C poll in the main
+loop.</p>
+<hr />
+<h1 id="7-memory-analysis">7. Memory Analysis</h1>
+<p><strong>ATmega328P (MEGA328P on GeekCreit Uno):</strong><br />
+32,256 bytes flash · 2,048 bytes SRAM · 1,024 bytes EEPROM</p>
+<h2 id="71-flash-program-memory">7.1 Flash (program memory)</h2>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Bytes (estimated)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Current sketch (with serial debug)</td>
+<td>~11,000</td>
+</tr>
+<tr>
+<td><code>Wire.h</code> library</td>
+<td>~1,800</td>
+</tr>
+<tr>
+<td>Custom MCP23017 driver</td>
+<td>~600</td>
+</tr>
+<tr>
+<td><code>DebouncedBit</code> class (8 instances)</td>
+<td>~400</td>
+</tr>
+<tr>
+<td>Pens state machine (8 states, transitions, motor writes)</td>
+<td>~2,500</td>
+</tr>
+<tr>
+<td>LED update logic (map Pens state → LED bits per chip)</td>
+<td>~600</td>
+</tr>
+<tr>
+<td>EEPROM layout extension</td>
+<td>~200</td>
+</tr>
+<tr>
+<td><strong>Total estimated</strong></td>
+<td><strong>~17,100</strong></td>
+</tr>
+<tr>
+<td><strong>Remaining headroom</strong></td>
+<td><strong>~15,100 bytes (47%)</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Flash is not a concern.</p>
+<h2 id="72-sram-runtime-memory--the-tight-resource">7.2 SRAM (runtime
+memory) — the tight resource</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Bytes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Arduino framework overhead + stack</td>
+<td>~300</td>
+</tr>
+<tr>
+<td>Serial ring buffers (TX + RX, 64 B each)</td>
+<td>~128</td>
+</tr>
+<tr>
+<td>String literals without F() macro (current code)</td>
+<td><strong>~700–900</strong></td>
+</tr>
+<tr>
+<td>Wire internal TWI buffer</td>
+<td>~32</td>
+</tr>
+<tr>
+<td>Existing <code>DebouncedActiveLow</code> × 7</td>
+<td>~56</td>
+</tr>
+<tr>
+<td>New <code>DebouncedBit</code> × 16</td>
+<td>~112</td>
+</tr>
+<tr>
+<td>MCP23017 register cache (4 chips × 2 ports)</td>
+<td>~8</td>
+</tr>
+<tr>
+<td>Pens state × 8 (commanded + actual + motor_state)</td>
+<td>~24</td>
+</tr>
+<tr>
+<td>I2C poll timer + misc</td>
+<td>~20</td>
+</tr>
+<tr>
+<td><strong>Estimated total without fix</strong></td>
+<td><strong>~1,580–1,780</strong></td>
+</tr>
+<tr>
+<td><strong>Remaining from 2,048</strong></td>
+<td><strong>~270–470</strong></td>
+</tr>
+</tbody>
+</table>
+<h2 id="73-critical-sram-fix-f-macro-on-all-string-literals">7.3
+Critical SRAM fix: F() macro on all string literals</h2>
+<p>The current code has 30+ <code>Serial.print(&quot;literal string&quot;)</code>
+calls in <code>PrintFullState()</code> alone, plus ~15 more in
+<code>loop()</code>. Without the <code>F()</code> macro, every quoted
+string is copied into SRAM at startup — roughly <strong>700–900
+bytes</strong> just for debug text.</p>
+<p><strong>Converting all <code>Serial.print(&quot;...&quot;)</code> to
+<code>Serial.print(F(&quot;...&quot;))</code> is required before adding new
+code.</strong> This moves the strings to flash (ample space there) and
+frees ~700–900 bytes of SRAM.</p>
+<p>After the F() pass:</p>
+<ol type="1">
+<li>Estimated SRAM used: <strong>~800–1,000 bytes</strong></li>
+<li>Remaining headroom: <strong>~1,000+ bytes</strong> — comfortable
+margin</li>
+</ol>
+<hr />
+<h1 id="8-eeprom-layout">8. EEPROM Layout</h1>
+<p>All writes use <code>EEPROM.update()</code> (writes only on value
+change, preserving write cycles).<br />
+Magic byte at 0x01 distinguishes a configured chip from a blank/reset
+chip.</p>
+<p>The ATmega328P EEPROM is rated for <strong>100,000 write
+cycles</strong>. Configuration data (motor mappings, LED mappings,
+routing matrix) is written once during setup and rarely again, so this
+is not a concern for those regions.</p>
+<p><strong>Pens motor positions are not stored in EEPROM.</strong> At
+startup the main loop reads the feedback switches from U5 via I2C before
+taking any other action, giving the actual current position directly.
+Caching positions in EEPROM would add frequent writes (every move) and
+is unnecessary since the hardware always reflects truth. The Pens state
+machine stores position in <strong>RAM only</strong>
+(<code>IDLE_RETT</code> / <code>IDLE_AVVIK</code> / etc.).</p>
+<p>The Dreieskive has no feedback switches, so its last commanded
+position is stored in EEPROM at 0x0A as a display hint only. One write
+per operator command — negligible wear.</p>
+<h2 id="81-region-0-runtime-state-existing">8.1 Region 0: Runtime state
+(existing)</h2>
+<table>
+<thead>
+<tr>
+<th>Address</th>
+<th>Content</th>
+<th>Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0x00</td>
+<td>Direction state (<code>g_direction</code>)</td>
+<td>1 byte</td>
+</tr>
+<tr>
+<td>0x01</td>
+<td>Config magic / version (e.g. <code>0xA5</code>)</td>
+<td>1 byte</td>
+</tr>
+<tr>
+<td>0x02–0x09</td>
+<td>Reserved (was: Pens positions — removed; positions come from I2C
+feedback)</td>
+<td>8 bytes</td>
+</tr>
+<tr>
+<td>0x0A</td>
+<td>Dreieskive last commanded position (no feedback available)</td>
+<td>1 byte</td>
+</tr>
+<tr>
+<td>0x0B–0x0F</td>
+<td>Reserved</td>
+<td>5 bytes</td>
+</tr>
+</tbody>
+</table>
+<h2 id="82-region-1-motor-output-mapping-command-1-result">8.2 Region 1:
+Motor output mapping (Command 1 result)</h2>
+<p>Each motor is a <strong>pin pair</strong>: two adjacent MCP23017
+output bits that are always driven as <code>01</code> or
+<code>10</code>. One byte per Pens stores the lower pin of the pair; the
+upper pin is always lower+1. Encoding: bits [6:5] = chip index (0–3),
+bit [4] = port (0=A, 1=B), bits [3:0] = bit position of the lower
+pin.</p>
+<table>
+<thead>
+<tr>
+<th>Address</th>
+<th>Content</th>
+<th>Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0x10–0x17</td>
+<td>Motor pin-pair base (lower pin encoding), Penser B–I</td>
+<td>8 bytes</td>
+</tr>
+<tr>
+<td>0x18–0x1F</td>
+<td>Polarity: 0 = <code>01</code> means Rett, 1 = <code>10</code> means
+Rett, per Pens B–I</td>
+<td>8 bytes</td>
+</tr>
+</tbody>
+</table>
+<h2 id="83-region-2-pens-feedback-switch-mapping-command-1-result">8.3
+Region 2: Pens feedback switch mapping (Command 1 result)</h2>
+<p>Two pins per Pens (Rett end-stop + Avvik end-stop). Each pin encoded
+as 1 byte: bits [6:5] = chip index, bit [4] = port (0=A, 1=B), bits
+[3:0] = bit position. Special value <code>0xFF</code> = not yet
+configured.</p>
+<table>
+<thead>
+<tr>
+<th>Address</th>
+<th>Content</th>
+<th>Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0x20–0x27</td>
+<td>Rett end-stop pin encoding, Penser B–I</td>
+<td>8 bytes</td>
+</tr>
+<tr>
+<td>0x28–0x2F</td>
+<td>Avvik end-stop pin encoding, Penser B–I</td>
+<td>8 bytes</td>
+</tr>
+<tr>
+<td>0x30–0x37</td>
+<td>Rett/Avvik polarity flags B–I (0=normal, 1=inverted)</td>
+<td>8 bytes</td>
+</tr>
+</tbody>
+</table>
+<h2 id="84-region-3-manual-switch-operator-panel-mapping-command-2-result">8.4
+Region 3: Manual switch (operator panel) mapping (Command 2 result)</h2>
+<table>
+<thead>
+<tr>
+<th>Address</th>
+<th>Content</th>
+<th>Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0x38–0x3F</td>
+<td>Manual switch pin encoding, Penser B–I (same 1-byte encoding as
+above)</td>
+<td>8 bytes</td>
+</tr>
+</tbody>
+</table>
+<h2 id="85-region-4-led-mapping-command-3-result">8.5 Region 4: LED
+mapping (Command 3 result)</h2>
+<table>
+<thead>
+<tr>
+<th>Address</th>
+<th>Content</th>
+<th>Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0x40–0x47</td>
+<td>Rett LED pin encoding, Penser B–I</td>
+<td>8 bytes</td>
+</tr>
+<tr>
+<td>0x48–0x4F</td>
+<td>Avvik LED pin encoding, Penser B–I</td>
+<td>8 bytes</td>
+</tr>
+</tbody>
+</table>
+<h2 id="86-region-5-dreieskive-and-moment-switch-commands-d-and-m-result">8.6
+Region 5: Dreieskive and moment switch (Commands D and M result)</h2>
+<table>
+<thead>
+<tr>
+<th>Address</th>
+<th>Content</th>
+<th>Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0x50</td>
+<td>Dreieskive motor pin-pair base encoding</td>
+<td>1 byte</td>
+</tr>
+<tr>
+<td>0x51</td>
+<td>Dreieskive motor CW/CCW polarity (0 = <code>01</code> is CW, 1 =
+<code>10</code> is CW)</td>
+<td>1 byte</td>
+</tr>
+<tr>
+<td>0x52</td>
+<td>Dreieskive switch CW pin encoding</td>
+<td>1 byte</td>
+</tr>
+<tr>
+<td>0x53</td>
+<td>Dreieskive switch CCW pin encoding</td>
+<td>1 byte</td>
+</tr>
+<tr>
+<td>0x54</td>
+<td>Moment button pin encoding</td>
+<td>1 byte</td>
+</tr>
+<tr>
+<td>0x55–0x5F</td>
+<td>Reserved</td>
+<td>11 bytes</td>
+</tr>
+</tbody>
+</table>
+<h2 id="87-region-6-led-routing-matrix-command-4-result">8.7 Region 6:
+LED routing matrix (Command 4 result)</h2>
+<p>For each of the 16 Pens indicator LEDs (B_Rett, B_Avvik, C_Rett, …
+I_Rett, I_Avvik) the routing matrix stores up to <strong>four activation
+conditions</strong>.<br />
+An LED lights when <strong>any</strong> of its stored conditions is
+fully satisfied.</p>
+<p>Each condition is two bitmasks:</p>
+<table>
+<thead>
+<tr>
+<th>Mask</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rett_mask</code></td>
+<td>Bit N set → Pens B+N must be <strong>Rett</strong> for this
+condition to pass</td>
+</tr>
+<tr>
+<td><code>avvik_mask</code></td>
+<td>Bit N set → Pens B+N must be <strong>Avvik</strong> for this
+condition to pass</td>
+</tr>
+</tbody>
+</table>
+<p>Bit 0 = Pens B, bit 1 = Pens C, …, bit 7 = Pens I.<br />
+A bit in neither mask means &quot;don&#39;t care&quot; for this condition.</p>
+<p><strong>Per-LED layout (9 bytes per LED):</strong></p>
+<table>
+<thead>
+<tr>
+<th>Byte</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>Count byte: <code>0xFF</code> = default 1-to-1 mapping (EEPROM
+uninitialized or LED not in JSON file); <code>0x00</code> = suppressed
+(LED never lights independently — used when the physical pin is shared
+with another logical LED); <code>0x01</code>–<code>0x04</code> = number
+of active routing conditions</td>
+</tr>
+<tr>
+<td>1–2</td>
+<td>Condition 0: rett_mask, avvik_mask (or 0xFF, 0xFF if unused)</td>
+</tr>
+<tr>
+<td>3–4</td>
+<td>Condition 1 (or 0xFF, 0xFF if unused)</td>
+</tr>
+<tr>
+<td>5–6</td>
+<td>Condition 2 (or 0xFF, 0xFF if unused)</td>
+</tr>
+<tr>
+<td>7–8</td>
+<td>Condition 3 (or 0xFF, 0xFF if unused)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>LED index order:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Index</th>
+<th>LED</th>
+<th></th>
+<th>Index</th>
+<th>LED</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>B Rett</td>
+<td></td>
+<td>8</td>
+<td>F Rett</td>
+</tr>
+<tr>
+<td>1</td>
+<td>B Avvik</td>
+<td></td>
+<td>9</td>
+<td>F Avvik</td>
+</tr>
+<tr>
+<td>2</td>
+<td>C Rett</td>
+<td></td>
+<td>10</td>
+<td>G Rett</td>
+</tr>
+<tr>
+<td>3</td>
+<td>C Avvik</td>
+<td></td>
+<td>11</td>
+<td>G Avvik</td>
+</tr>
+<tr>
+<td>4</td>
+<td>D Rett</td>
+<td></td>
+<td>12</td>
+<td>H Rett</td>
+</tr>
+<tr>
+<td>5</td>
+<td>D Avvik</td>
+<td></td>
+<td>13</td>
+<td>H Avvik</td>
+</tr>
+<tr>
+<td>6</td>
+<td>E Rett</td>
+<td></td>
+<td>14</td>
+<td>I Rett</td>
+</tr>
+<tr>
+<td>7</td>
+<td>E Avvik</td>
+<td></td>
+<td>15</td>
+<td>I Avvik</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Address</th>
+<th>Content</th>
+<th>Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0x60–0xEF</td>
+<td>LED routing matrix, 16 LEDs × 9 bytes</td>
+<td>144 bytes</td>
+</tr>
+</tbody>
+</table>
+<h2 id="88-summary">8.8 Summary</h2>
+<table>
+<thead>
+<tr>
+<th>Region</th>
+<th>Addresses</th>
+<th>Bytes used</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Runtime state</td>
+<td>0x00–0x0F</td>
+<td>16</td>
+</tr>
+<tr>
+<td>Motor outputs</td>
+<td>0x10–0x1F</td>
+<td>16</td>
+</tr>
+<tr>
+<td>Feedback switches + polarity</td>
+<td>0x20–0x3F</td>
+<td>32</td>
+</tr>
+<tr>
+<td>Manual switches</td>
+<td>0x38–0x3F</td>
+<td>8</td>
+</tr>
+<tr>
+<td>LEDs</td>
+<td>0x40–0x4F</td>
+<td>16</td>
+</tr>
+<tr>
+<td>Dreieskive + moment switch</td>
+<td>0x50–0x5F</td>
+<td>16</td>
+</tr>
+<tr>
+<td>LED routing matrix</td>
+<td>0x60–0xEF</td>
+<td>144</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td></td>
+<td><strong>~240 bytes of 1,024</strong></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1 id="9-configuration-mode">9. Configuration Mode</h1>
+<h2 id="91-purpose">9.1 Purpose</h2>
+<p>Configuration mode allows the physical wiring between motors, Pens
+feedback switches, operator panel switches, and indicator LEDs to be
+discovered interactively, without requiring 100% correct pre-planned
+wiring. The result is stored in EEPROM so normal operation uses the
+discovered mapping without re-running config.</p>
+<h2 id="92-entering-configuration-mode">9.2 Entering Configuration
+Mode</h2>
+<p>Send <strong><code>C</code></strong> on the serial interface at any
+time. The Arduino acknowledges with a config banner and waits for a
+command.</p>
+<p>No hardware button press is needed. Config mode requires a PC
+connected with the C# companion program, so if <code>C</code> can be
+sent at all, the intent is deliberate. In normal deployed operation no
+PC is connected, so accidental entry is not possible.</p>
+<p>Type <strong><code>Q</code></strong> at any time to exit config mode
+and return to normal operation.</p>
+<p>The C# companion program handles the user prompts and sends the
+single-character commands; the Arduino only needs to receive them and
+print short response lines.</p>
+<h2 id="93-motor-startup-initialisation">9.3 Motor startup
+initialisation</h2>
+<p>Motor outputs must never be left at <code>00</code> or
+<code>11</code>. At every startup:</p>
+<p><strong>Before config has been run</strong> (EEPROM not yet
+valid):</p>
+<ol type="1">
+<li>Set all motor pin pairs to <code>01</code> — an arbitrary safe
+state.</li>
+<li>The motors will run in one direction until they hit their end-stops
+and stall there. This is safe by design for this motor type.</li>
+</ol>
+<p><strong>After config has been run</strong> (EEPROM valid):</p>
+<ol type="1">
+<li>Read each manual operator switch (via U7 Port B or direct Arduino
+pin for Pens B).</li>
+<li>Use the stored config mapping to determine which bit pattern
+(<code>01</code> or <code>10</code>) corresponds to the position the
+operator switch is commanding.</li>
+<li>Set each motor pin pair to the correct value immediately on
+startup.</li>
+</ol>
+<hr />
+<h2 id="94-command-1--discover-motor--pens-feedback-switch-linkage">9.4
+Command <code>1</code> — Discover motor ↔︎ Pens feedback switch
+linkage</h2>
+<p><strong>Goal:</strong> Find out which motor output pin drives which
+Pens, and which two feedback switch pins belong to each Pens.</p>
+<p><strong>Procedure:</strong></p>
+<p>All motor pin pairs are set to <code>01</code> at the start. The scan
+then iterates through every motor pair in order, switching each one to
+<code>10</code> and watching what happens. Each motor is handled as it
+is encountered — there is no separate pass for the Dreieskive.</p>
+<p><strong>For each motor pair in turn:</strong></p>
+<ol type="1">
+<li><p>Switch the current pair to <code>10</code>. Poll all feedback
+switch inputs.</p></li>
+<li><p><strong>If a feedback input changes</strong> → this is a Pens
+motor. The motor stalls at its new end-stop. Report which feedback pins
+changed to the C# companion.</p>
+<ol type="1">
+<li>Operator confirms (<code>Y</code>) or skips (<code>N</code>).</li>
+<li>On <code>N</code>: set motor back to <code>01</code>, move to the
+next pair.</li>
+<li>On <code>Y</code>: store motor pin-pair → feedback pin linkage.</li>
+<li>Ask: <em>&quot;Is the Pens now at Rett or Avvik?&quot;</em>
+(<code>R</code>/<code>A</code>). Store the polarity.</li>
+<li>Mark this pair as assigned; move to the next pair.</li>
+</ol></li>
+<li><p><strong>If the timeout expires with no feedback change</strong> →
+this is the Dreieskive motor (rotates continuously, no end-stops).</p>
+<ol type="1">
+<li>Report: <em>&quot;No feedback detected — this is the Dreieskive
+motor.&quot;</em></li>
+<li>Operator confirms (<code>Y</code>).</li>
+<li>Ask: <em>&quot;Is CW direction <code>01</code> or <code>10</code>?&quot;</em>
+— operator jogs the turntable and answers.</li>
+<li>Store the Dreieskive motor pin-pair and CW/CCW polarity.</li>
+<li>Set this motor to <code>00</code> (stopped) and mark it as assigned;
+move to the next pair.</li>
+</ol></li>
+</ol>
+<p>Repeat until all 9 motor pairs have been handled (8 Penser + 1
+Dreieskive).</p>
+<p><strong>Safety:</strong></p>
+<ol type="1">
+<li>Motor runs until a feedback switch changes — not for a fixed
+time.</li>
+<li>A <strong>timeout</strong> (e.g. 30 seconds) stops the motor and
+reports an error if no switch changes and this is not the expected
+Dreieskive position — indicates a wiring fault.</li>
+<li>Emergency stop command <strong><code>X</code></strong> halts all
+motor outputs immediately at any point.</li>
+</ol>
+<h2 id="95-command-2--discover-operator-switch--pens-linkage">9.5
+Command <code>2</code> — Discover operator switch ↔︎ Pens linkage</h2>
+<p><strong>Goal:</strong> Link each physical operator (manual) switch on
+the panel to the correct Pens motor and determine Rett/Avvik
+orientation.</p>
+<p><strong>Procedure (one Pens at a time):</strong></p>
+<ol type="1">
+<li>C# companion instructs the operator to move <strong>all manual
+switches to their Rett position</strong>.</li>
+<li>Operator types the <strong>Pens letter</strong>
+(<code>B</code>–<code>I</code>) to begin that Pens.</li>
+<li>C# companion says: <em>&quot;Flip switch for Pens [X] to Avvik, then back
+to Rett.&quot;</em></li>
+<li>Arduino monitors all switch inputs and detects which input toggled
+twice.
+<ol type="1">
+<li>Pens B: monitored on direct Arduino pins — straightforward.</li>
+<li>Penser C–I: monitored on U7 Port B via I2C poll.</li>
+</ol></li>
+<li>Arduino reports the detected port/pin; operator confirms with
+<code>Y</code> or skips with <code>N</code>.</li>
+<li>Store the manual switch → Pens linkage.</li>
+</ol>
+<p><strong>Linking the manual switch to the motor (Penser
+C–I):</strong></p>
+<ol start="7" type="1">
+<li>Arduino pulses motor outputs one at a time (starting where it left
+off; already-assigned motors are skipped). For each candidate motor it
+reports: <em>&quot;Motor [n] moved — correct Pens? (Y/N)&quot;</em></li>
+<li>Operator watches the layout and replies.</li>
+<li>On <code>Y</code>: motor is linked to this Pens. Ask <em>&quot;Is the
+Pens now at Rett or Avvik?&quot;</em> (<code>R</code>/<code>A</code>) and
+store the polarity.</li>
+<li>Move to next Pens letter when done.</li>
+</ol>
+<h2 id="96-command-3--discover-led--pens-linkage">9.6 Command
+<code>3</code> — Discover LED ↔︎ Pens linkage</h2>
+<p><strong>Goal:</strong> Map each indicator LED on the panel to the
+correct Pens and position (Rett/Avvik).</p>
+<p><strong>Procedure (one Pens at a time):</strong></p>
+<ol type="1">
+<li>Operator types the <strong>Pens letter</strong>
+(<code>B</code>–<code>I</code>). The Pens is currently in Rett position
+(from Command 2).</li>
+<li>Arduino lights <strong>one LED</strong> at a time (all others
+off).</li>
+<li>Operator presses:
+<ol type="1">
+<li><strong><code>S</code></strong> — <em>Save</em>: this LED is the
+Rett indicator for this Pens.</li>
+<li><strong><code>N</code></strong> — <em>Next</em>: move to the next
+LED.</li>
+<li><strong><code>P</code></strong> — <em>Previous</em>: step back one
+LED.</li>
+</ol></li>
+<li>Once Rett LED is stored, Arduino drives the motor to move the Pens
+to Avvik.</li>
+<li>Repeat LED search for the Avvik indicator; store with
+<code>S</code>.</li>
+<li>Move to the next Pens letter.</li>
+</ol>
+<blockquote>
+<p><strong>Note on shared Avvik LEDs:</strong> Some Penser share an
+Avvik LED (where two tracks diverge to the same side track). This case
+is deferred to a later config pass and handled by allowing the same LED
+address to be stored for two Penser.</p>
+</blockquote>
+<h2 id="97-command-m--discover-moment-momentary-push-button">9.7 Command
+<code>M</code> — Discover moment (momentary push) button</h2>
+<p><strong>Goal:</strong> Find which input pin the momentary signal
+button is connected to.</p>
+<p><strong>Procedure:</strong></p>
+<ol type="1">
+<li>Arduino monitors all switch inputs continuously.</li>
+<li>C# companion prompts: <em>&quot;Press the moment button now.&quot;</em></li>
+<li>Arduino detects which input pin transitions LOW then back HIGH
+(momentary press).</li>
+<li>Reports the detected pin to the C# companion; operator confirms
+(<code>Y</code>) or retries (<code>N</code>).</li>
+<li>Store the moment button pin encoding in EEPROM.</li>
+</ol>
+<hr />
+<h2 id="98-command-d--discover-dreieskive-turntable-manual-switch">9.8
+Command <code>D</code> — Discover Dreieskive (turntable) manual
+switch</h2>
+<p><strong>Goal:</strong> Map the 3-position Dreieskive operator switch
+(SW6, <code>SW_SPDT_MSM</code>) to its two input pins, and identify
+which pin corresponds to CW and CCW.</p>
+<p>The switch has three positions — middle (center-off), clockwise (CW),
+and counter-clockwise (CCW) — and connects to two MCP23017 input pins.
+Both pins are HIGH in the middle position (internal pull-ups active).
+Moving to CW or CCW pulls one pin LOW.</p>
+<p><strong>Procedure:</strong></p>
+<ol type="1">
+<li>C# companion: <em>&quot;Move the Dreieskive switch to the middle (center)
+position, then press Enter.&quot;</em></li>
+<li>Operator confirms. Arduino reads both candidate pins — both should
+be HIGH.</li>
+<li>C# companion: <em>&quot;Move the switch to the clockwise (CW)
+position.&quot;</em></li>
+<li>Arduino detects which pin goes LOW. Reports and stores that as the
+CW pin.</li>
+<li>C# companion: <em>&quot;Move the switch back to middle.&quot;</em> Operator
+confirms.</li>
+<li>C# companion: <em>&quot;Move the switch to the counter-clockwise (CCW)
+position.&quot;</em></li>
+<li>Arduino detects which pin goes LOW. Reports and stores that as the
+CCW pin.</li>
+<li>C# companion: <em>&quot;Move the switch back to middle.&quot;</em> Operator
+confirms.</li>
+<li>Store both pin encodings and the CW/CCW polarity in EEPROM.</li>
+</ol>
+<blockquote>
+<p><strong>Note:</strong> <code>D</code> within config mode is
+unambiguous — the top-level <code>D</code> (debug) is only available
+outside config mode.</p>
+</blockquote>
+<h2 id="99-dreieskive-motor-control">9.9 Dreieskive motor control</h2>
+<p>The Dreieskive (turntable) uses the same two-pin H-bridge output as
+the Pens motors, but it has <strong>three valid output states</strong>
+because the turntable must be able to stop:</p>
+<table>
+<thead>
+<tr>
+<th>Panel switch position</th>
+<th>Motor output</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Middle (center-off)</td>
+<td><code>00</code></td>
+<td>Motor stopped — no current</td>
+</tr>
+<tr>
+<td>CW</td>
+<td><code>01</code> or <code>10</code> (per stored CW polarity)</td>
+<td>Turntable rotates clockwise</td>
+</tr>
+<tr>
+<td>CCW</td>
+<td>the opposite pattern</td>
+<td>Turntable rotates counter-clockwise</td>
+</tr>
+</tbody>
+</table>
+<p><code>00</code> is valid here because the Dreieskive motor does not
+need to hold position: it has no mechanical end-stops and the turntable
+stays where it is when power is removed. This is the only motor in the
+system where <code>00</code> is a legal runtime output. <code>11</code>
+remains illegal for all motors (H-bridge shoot-through).</p>
+<p><strong>Runtime loop behaviour:</strong></p>
+<ol type="1">
+<li>Each iteration reads the Dreieskive switch pins (via U2 Port
+A).</li>
+<li>Both pins HIGH → middle → output <code>00</code> (stop).</li>
+<li>CW pin LOW → output the stored CW pattern.</li>
+<li>CCW pin LOW → output the stored CCW pattern.</li>
+<li>Both pins LOW simultaneously → treated as a fault; output
+<code>00</code> (safe stop).</li>
+</ol>
+<p>The last commanded direction is stored in EEPROM (Region 0, address
+0x0A) as a display hint only — <code>0x00</code> = CW, <code>0x01</code>
+= CCW, <code>0xFF</code> = middle/unknown. This is written on each
+direction change (low write rate; one per operator command).</p>
+<hr />
+<h2 id="910-command-r--reset-erase-all-configuration-from-eeprom">9.10
+Command <code>R</code> — Reset (erase) all configuration from
+EEPROM</h2>
+<p>Sends a single <code>R</code> character in config mode. Arduino
+clears all Regions 1–6 (motor, switch, LED, routing matrix) and resets
+the config magic byte. Runtime state (Region 0) is unaffected. The
+operator must re-run Commands 1–4 after a reset.</p>
+<hr />
+<h2 id="911-command-4--upload--download-led-routing-matrix">9.11 Command
+<code>4</code> — Upload / download LED routing matrix</h2>
+<p><strong>Goal:</strong> Store and retrieve the per-LED conditional
+lighting logic in EEPROM.<br />
+This replaces the simple 1-to-1 (switch position = LED) mapping with
+routing-aware conditions — LEDs only light when a complete route through
+the layout is set.</p>
+<p><strong>Why it is needed:</strong></p>
+<p>In a typical station panel, a switch indicator LED should only light
+when the switch is <em>reachable</em> via the current switch
+configuration. Example: a Rett LED on switch G should stay dark if
+switch F is set in a way that no train from block 21 can actually reach
+G. The LED lights only when the entire chain of prerequisite switch
+positions is satisfied.</p>
+<p><strong>The routing matrix model:</strong></p>
+<p>Each of the 16 Pens indicator LEDs has a list of <strong>activation
+conditions</strong> (up to 4). An LED lights when <strong>any</strong>
+condition is fully satisfied. Each condition is a pair of bitmasks — one
+for required Rett states and one for required Avvik states — covering
+all 8 Penser (B–I).</p>
+<p><em>Example for Fossli station — G_Rett LED:</em></p>
+<table>
+<thead>
+<tr>
+<th>Condition</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rett={G,H,F} Avvik={E}</td>
+<td>G is on the route from block 21 to siding 3 (straight through H, G,
+F then E diverges)</td>
+</tr>
+<tr>
+<td>Rett={G,H} Avvik={F}</td>
+<td>G is on the route from siding 2 back toward block 21 (F diverges to
+reach G)</td>
+</tr>
+</tbody>
+</table>
+<p>If neither condition is met, G_Rett stays dark even if G is
+physically in Rett position.</p>
+<p><strong>Serial protocol (text-based hex lines):</strong></p>
+<p>Arduino sub-commands within Config <code>4</code> mode:</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>U</code></td>
+<td>Upload: C# sends 16 LED condition lines then <code>END</code>;
+Arduino stores in EEPROM</td>
+</tr>
+<tr>
+<td><code>D</code></td>
+<td>Download: Arduino sends 16 LED condition lines then
+<code>END</code>; C# reads and saves</td>
+</tr>
+<tr>
+<td><code>Q</code></td>
+<td>Exit routing matrix sub-mode, return to Config menu</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Line format</strong> (one per LED, in index order 0–15):</p>
+<pre><code>N RR AA [RR AA [RR AA [RR AA]]]</code></pre>
+<p>Where <code>N</code> = condition count (0–4), <code>RR</code> =
+rett_mask hex byte, <code>AA</code> = avvik_mask hex byte.<br />
+Example: <code>2 2F 08 60 10</code> = 2 conditions: [rett=0x2F
+avvik=0x08] and [rett=0x60 avvik=0x10]<br />
+A line with <code>N=0</code> means simple 1-to-1 mapping:
+<code>0</code></p>
+<p>Arduino replies <code>OK</code> after each line during upload, and
+<code>STORED</code> after <code>END</code>.<br />
+Arduino sends <code>END</code> after the last line on download.</p>
+<p><strong>Site-specific configuration file (JSON):</strong></p>
+<p>The C# program reads a site-specific JSON file and converts it to the
+binary protocol:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode json"><code class="sourceCode json"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">{</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;site&quot;</span><span class="fu">:</span> <span class="st">&quot;Fossli&quot;</span><span class="fu">,</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&quot;routing&quot;</span><span class="fu">:</span> <span class="fu">{</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;G_Rett&quot;</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>      <span class="fu">{</span> <span class="dt">&quot;rett&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;G&quot;</span><span class="ot">,</span> <span class="st">&quot;H&quot;</span><span class="ot">,</span> <span class="st">&quot;F&quot;</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">&quot;avvik&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;E&quot;</span><span class="ot">]</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>      <span class="fu">{</span> <span class="dt">&quot;rett&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;G&quot;</span><span class="ot">,</span> <span class="st">&quot;H&quot;</span><span class="ot">]</span><span class="fu">,</span>      <span class="dt">&quot;avvik&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;F&quot;</span><span class="ot">]</span> <span class="fu">}</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;H_Rett&quot;</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>      <span class="fu">{</span> <span class="dt">&quot;rett&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;G&quot;</span><span class="ot">,</span> <span class="st">&quot;H&quot;</span><span class="ot">,</span> <span class="st">&quot;F&quot;</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">&quot;avvik&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;E&quot;</span><span class="ot">]</span> <span class="fu">}</span><span class="ot">,</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>      <span class="fu">{</span> <span class="dt">&quot;rett&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;H&quot;</span><span class="ot">]</span><span class="fu">,</span>           <span class="dt">&quot;avvik&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;F&quot;</span><span class="ot">]</span> <span class="fu">}</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;F_Rett&quot;</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>      <span class="fu">{</span> <span class="dt">&quot;rett&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;G&quot;</span><span class="ot">,</span> <span class="st">&quot;H&quot;</span><span class="ot">,</span> <span class="st">&quot;F&quot;</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">&quot;avvik&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;E&quot;</span><span class="ot">]</span> <span class="fu">}</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    <span class="ot">]</span><span class="fu">,</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>    <span class="dt">&quot;F_Avvik&quot;</span><span class="fu">:</span> <span class="ot">[</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>      <span class="fu">{</span> <span class="dt">&quot;rett&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;G&quot;</span><span class="ot">,</span> <span class="st">&quot;H&quot;</span><span class="ot">]</span><span class="fu">,</span> <span class="dt">&quot;avvik&quot;</span><span class="fu">:</span> <span class="ot">[</span><span class="st">&quot;F&quot;</span><span class="ot">]</span> <span class="fu">}</span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>    <span class="ot">]</span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">}</span></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="fu">}</span></span></code></pre></div>
+<p>LEDs absent from the <code>routing</code> map keep the default (count
+0, simple 1-to-1 mapping).<br />
+Maximum 4 conditions per LED. The C# program stays
+<strong>site-agnostic</strong> — it reads whatever JSON file the
+operator provides, converts to bitmasks, and uploads. A different site
+supplies a different JSON file; the program code is unchanged.</p>
+<p><strong>Arduino runtime evaluation:</strong></p>
+<p>In the normal run loop, after all Pens state machines update:</p>
+<pre><code>for each Pens indicator LED (B_Rett, B_Avvik, ... I_Rett, I_Avvik):
+    count = EEPROM.read(region6_base + led_index * 9)
+    if count == 0:
+        light = (pens_state == expected_position_for_this_led)
+    else:
+        light = false
+        for i in range(count):
+            offset = region6_base + led_index * 9 + 1 + i * 2
+            rett_mask  = EEPROM.read(offset)
+            avvik_mask = EEPROM.read(offset + 1)
+            if (current_rett_bits &amp; rett_mask) == rett_mask
+            AND (current_avvik_bits &amp; avvik_mask) == avvik_mask:
+                light = true
+                break
+    write LED output</code></pre>
+<p><code>current_rett_bits</code> and <code>current_avvik_bits</code>
+are 8-bit registers built once per loop from the stable (debounced)
+states of all 8 Penser.<br />
+Re-evaluating from EEPROM every loop is acceptable: EEPROM.read() takes
+~3.3 µs, 16 LEDs × up to 4 conditions × 2 reads = at most 128 EEPROM
+reads ≈ 420 µs — negligible against a 10 ms loop period. (Cache the
+matrix in RAM if this proves too slow in practice.)</p>
+<hr />
+<h2 id="912-configuration-state-machine">9.12 Configuration State
+Machine</h2>
+<pre><code>NORMAL_RUN
+  ├─ serial receives &#39;V&#39; ──► VERIFY_MODE
+  │    ├─ &#39;1&#39;: for each configured Pens — move to opposite, verify feedback, move back, verify
+  │    │        Dreieskive skipped (no feedback switches). Reports PASS/FAIL per Pens.
+  │    └─ &#39;Q&#39; ──► NORMAL_RUN
+  ├─ serial receives &#39;D&#39; ──► DEBUG_MODE
+  │    ├─ &#39;A&#39;: toggle all 22 LEDs on/off
+  │    ├─ &#39;L&#39;: loop all 22 LEDs one at a time (1 s each); any key stops
+  │    └─ &#39;Q&#39; ──► NORMAL_RUN
+  └─ serial receives &#39;C&#39; ──► CONFIG_IDLE  (prints banner, waits for command)
+       ├─ &#39;1&#39; ──► CMD1_MOTOR_SCAN
+       │    └─ single scan: each pair → feedback change = Pens (confirm + polarity) / timeout = Dreieskive (CW/CCW)
+       │         └─ done ──► CONFIG_IDLE
+       ├─ &#39;2&#39; ──► CMD2_SWITCH_SCAN
+       │    └─ &#39;B&#39;–&#39;I&#39;: detect manual switch → find motor → confirm polarity → store
+       │         └─ done ──► CONFIG_IDLE
+       ├─ &#39;3&#39; ──► CMD3_LED_SCAN
+       │    └─ &#39;B&#39;–&#39;I&#39;: cycle LEDs (&#39;N&#39;/&#39;P&#39;/&#39;S&#39;) for Rett then Avvik → store
+       │         └─ done ──► CONFIG_IDLE
+       ├─ &#39;M&#39; ──► CMD_MOMENT_SWITCH
+       │    └─ wait for momentary press → detect pin → confirm → store
+       │         └─ done ──► CONFIG_IDLE
+       ├─ &#39;D&#39; ──► CMD_DREIESKIVE_SWITCH
+       │    └─ middle confirm → CW detect → middle → CCW detect → store pins + polarity
+       │         └─ done ──► CONFIG_IDLE
+       ├─ &#39;R&#39; ──► CMD_RESET_CONFIG
+       │    └─ clear EEPROM Regions 1–6 → CONFIG_IDLE
+       ├─ &#39;4&#39; ──► CMD4_ROUTING_MATRIX
+       │    ├─ &#39;U&#39;: receive 16 LED condition hex lines + END → store Region 6 in EEPROM
+       │    ├─ &#39;D&#39;: send 16 LED condition hex lines + END from Region 6
+       │    └─ &#39;Q&#39; ──► CONFIG_IDLE
+       └─ &#39;Q&#39; ──► NORMAL_RUN</code></pre>
+<h2 id="913-startup-led-snake-animation">9.13 Startup LED snake
+animation</h2>
+<p>Immediately after hardware initialisation and before entering the
+main loop, the Arduino runs a brief LED snake animation across all 16
+Pens indicator LEDs. This provides a visible &quot;boot complete&quot; indicator
+and a quick visual check that all panel LEDs are functional.</p>
+<p><strong>Parameters:</strong> 0.5 s per LED, 10 seconds total (20
+steps = 1.25 passes through the 16-LED sequence, wrapping back to the
+start after I_Avvik).</p>
+<p><strong>Sequence (B_Rett → I_Avvik, repeating):</strong> B_Rett →
+B_Avvik → C_Rett → C_Avvik → D_Rett → D_Avvik → E_Rett → E_Avvik →
+F_Rett → F_Avvik → G_Rett → G_Avvik → H_Rett → H_Avvik → I_Rett →
+I_Avvik → (wrap) → B_Rett → ...</p>
+<p>At each step, only the current LED is lit; all others are off.</p>
+<h2 id="914-snakeleds--shared-function">9.14 <code>snakeLeds</code> —
+shared function</h2>
+<p>Both the startup animation and the Debug <code>L</code> command use
+the <strong>same function</strong>:</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="dt">void</span> snakeLeds<span class="op">(</span><span class="dt">uint16_t</span> delayMs<span class="op">,</span> <span class="dt">uint8_t</span> steps<span class="op">);</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="co">// steps = 0  → run indefinitely until a serial byte is received</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="co">// steps &gt; 0  → run exactly that many LED steps then return</span></span></code></pre></div>
+<table>
+<thead>
+<tr>
+<th>Caller</th>
+<th>delayMs</th>
+<th>steps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Startup</td>
+<td>500</td>
+<td>20 (10 s total)</td>
+</tr>
+<tr>
+<td>Debug <code>L</code></td>
+<td>1000</td>
+<td>0 (until key received)</td>
+</tr>
+</tbody>
+</table>
+<p>The function iterates through the 16-LED index table (B_Rett=0 …
+I_Avvik=15) using <code>index % 16</code>. Each step lights one LED via
+the stored LED-pin mapping, waits <code>delayMs</code> milliseconds
+(using <code>millis()</code> — non-blocking inside the delay window so
+serial can be checked), then turns that LED off and advances the
+index.</p>
+<p>The LED order is fixed and matches the physical board layout: B_Rett,
+B_Avvik, C_Rett, C_Avvik, …, I_Rett, I_Avvik — producing a snake effect
+that sweeps across the operator panel from Pens B to Pens I.</p>
+<hr />
+<h2 id="915-debug-mode--d">9.15 Debug Mode — <code>D</code></h2>
+<p>Sending <strong><code>D</code></strong> enters debug mode. Normal
+signal and Pens logic is suspended.<br />
+The existing hardware debug button (D13) continues to work as before for
+the 6 signal lamp LEDs only; the serial debug mode extends coverage to
+all 16 <strong>Pens indicator LEDs</strong> (via U7 and U2 on I2C).</p>
+<h3 id="9151-sub-commands-in-debug-mode">9.15.1 Sub-commands in debug
+mode</h3>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>A</code></td>
+<td>Toggle all 16 Pens indicator LEDs: all on → all off. Repeat each
+time <code>A</code> is sent. Use to check for wiring shorts (all should
+light without blown fuses) and that no LED is missing.</td>
+</tr>
+<tr>
+<td><code>L</code></td>
+<td>Snake mode: calls <code>snakeLeds(1000, 0)</code> — lights one LED
+at a time for 1 second, advancing B_Rett → B_Avvik → … → I_Rett →
+I_Avvik → (wrap). Each LED lights alone. Send any key to stop.</td>
+</tr>
+<tr>
+<td><code>Q</code></td>
+<td>Exit debug mode, return to normal operation.</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>This mode can be extended later (e.g. drive specific LEDs by number,
+test PWM fade) without changing the C# program structure — just add new
+sub-command letters.</p>
+</blockquote>
+<hr />
+<h2 id="916-c-companion-program">9.16 C# Companion Program</h2>
+<p>A minimal command-line (console) application on the PC:</p>
+<ol type="1">
+<li>Opens the Arduino&#39;s COM port at 115200 baud.</li>
+<li>Reads lines printed by the Arduino and displays them.</li>
+<li>Sends single-character commands based on keystrokes or simple menu
+choices.</li>
+<li>Manages the high-level prompting logic (e.g. <em>&quot;Move all switches
+to Rett, then press Enter&quot;</em>) so the Arduino only needs to handle
+low-level detection and storage.</li>
+<li>No GUI required — a plain <code>Console.ReadKey()</code> /
+<code>Console.WriteLine()</code> loop is sufficient.</li>
+</ol>
+<h3 id="9161-top-level-menu-c-side">9.16.1 Top-level menu (C# side)</h3>
+<pre><code>D  — Debug mode     (LED all-on test, LED loop test)
+C  — Config mode    (motor discovery, switch mapping, LED mapping)
+V  — Verify mode    (test motors and Pens switches against stored config)
+Q  — Quit</code></pre>
+<p>Communication is one-directional in terms of intelligence: Arduino
+detects and stores; C# program guides the human operator.</p>
+<h3 id="9162-top-level-menu-additions-for-routing-matrix">9.16.2
+Top-level menu additions for routing matrix</h3>
+<pre><code>D  — Debug mode
+C  — Config mode
+     ...
+     4  — LED routing matrix: upload from JSON file or download to JSON file
+V  — Verify mode
+Q  — Quit</code></pre>
+<p>The routing matrix sub-session (<code>4</code> inside Config):</p>
+<pre><code>L  — Load JSON file from disk and upload routing matrix to Arduino EEPROM
+S  — Download routing matrix from Arduino and save to JSON file
+Q  — Return to Config menu</code></pre>
+<p>The C# program converts between the human-readable JSON (Pens letter
+names, Rett/Avvik strings) and the compact binary bitmask format on the
+wire. The JSON file is edited offline with a text editor for each site;
+the C# program itself needs no code changes between sites.</p>
+<hr />
+<h1 id="10-pens-feedback-switch-encoding">10. Pens Feedback Switch
+Encoding</h1>
+<p>Each Pens has <strong>two feedback input pins</strong> on the
+MCP23017 (U5 Port A, two pins per Pens). The MCP23017 internal pull-ups
+hold both pins HIGH when no switch is active. The two switches are
+active-low: the Rett end-stop pulls one pin LOW when the Pens reaches
+the Rett position; the Avvik end-stop pulls the other pin LOW when it
+reaches Avvik.</p>
+<p>Reading the two bits as <code>[AvvikPin, RettPin]</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Bit pattern</th>
+<th>Meaning</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>10</code></td>
+<td><strong>Rett</strong></td>
+<td>Rett end-stop closed (RettPin LOW), Avvik end-stop open</td>
+</tr>
+<tr>
+<td><code>11</code></td>
+<td><strong>InBetween</strong></td>
+<td>Motor still moving, neither end-stop reached</td>
+</tr>
+<tr>
+<td><code>01</code></td>
+<td><strong>Avvik</strong></td>
+<td>Avvik end-stop closed (AvvikPin LOW), Rett end-stop open</td>
+</tr>
+<tr>
+<td><code>00</code></td>
+<td><strong>Fault</strong></td>
+<td>Both pins pulled LOW — indicates a short circuit or wiring
+failure</td>
+</tr>
+</tbody>
+</table>
+<h2 id="101-implications-for-software">10.1 Implications for
+software</h2>
+<ol type="1">
+<li>Both pins for a given Pens must be read and evaluated together as a
+2-bit value.</li>
+<li>Debouncing is applied per pin independently (using
+<code>DebouncedBit</code>), then the two stable values are combined to
+determine the 3-state position.</li>
+<li>The <code>00</code> (Fault) state must be detected and reported; the
+motor must be stopped immediately and the Pens state machine should
+enter a FAULT state that blocks further motor commands until the fault
+is cleared.</li>
+<li>The state machine only considers a Pens &quot;arrived&quot; when the correct
+bit pattern has been stable for the debounce period — not on the raw
+reading.</li>
+</ol>
+<h2 id="102-pens-state-machine-states-revised">10.2 Pens state machine
+states (revised)</h2>
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>IDLE_RETT</code></td>
+<td>At Rett position, confirmed by stable <code>10</code> feedback</td>
+</tr>
+<tr>
+<td><code>IDLE_AVVIK</code></td>
+<td>At Avvik position, confirmed by stable <code>01</code> feedback</td>
+</tr>
+<tr>
+<td><code>MOVING_TO_RETT</code></td>
+<td>Motor running; waiting for stable <code>10</code> feedback</td>
+</tr>
+<tr>
+<td><code>MOVING_TO_AVVIK</code></td>
+<td>Motor running; waiting for stable <code>01</code> feedback</td>
+</tr>
+<tr>
+<td><code>UNKNOWN</code></td>
+<td>Startup state, feedback is <code>11</code> (in between)</td>
+</tr>
+<tr>
+<td><code>FAULT</code></td>
+<td>Feedback reads <code>00</code>; motor stopped, operator alert via
+LED</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1 id="11-recommended-implementation-order">11. Recommended
+Implementation Order</h1>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Task</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Shorten or conditionally compile out serial debug strings</td>
+<td>Frees SRAM during dev; <code>#define SERIAL_MONITOR_ENABLED</code>
+already wraps all serial code</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Move Debug pin A4 → D13; remove <code>SerialEnable</code></td>
+<td>Unblocks I2C; requires one hardware wire change</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Add <code>Wire.h</code> + custom MCP23017 driver; verify I2C
+comms</td>
+<td>Read IOCON register from all 4 chips to confirm addresses</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Add <code>DebouncedBit</code> class</td>
+<td>Same algorithm as existing debounce</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Read-only first: poll U7 Port B + U5 Port A; print to serial</td>
+<td>Verify hardware wiring before writing outputs</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Add Pens state machine + motor drive output to U1</td>
+<td></td>
+</tr>
+<tr>
+<td>7</td>
+<td>Add LED output to U7 Port A and U2 Port B</td>
+<td></td>
+</tr>
+<tr>
+<td>8</td>
+<td>Expand EEPROM layout for config regions 1–6</td>
+<td>Pens positions are RAM-only; no EEPROM save needed</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Implement config mode entry (<code>C</code> on serial → config
+banner)</td>
+<td></td>
+</tr>
+<tr>
+<td>10</td>
+<td>Implement Command <code>1</code>: motor scan + feedback
+discovery</td>
+<td>Emergency stop (<code>X</code>) required before enabling motor
+pulses</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Implement Command <code>2</code>: manual switch + motor linkage</td>
+<td></td>
+</tr>
+<tr>
+<td>12</td>
+<td>Implement Command <code>3</code>: LED mapping
+(<code>N</code>/<code>P</code>/<code>S</code>)</td>
+<td></td>
+</tr>
+<tr>
+<td>13</td>
+<td>Implement Command <code>4</code>: routing matrix
+upload/download</td>
+<td>Text-based hex-line protocol; evaluate from EEPROM in normal
+loop</td>
+</tr>
+<tr>
+<td>14</td>
+<td>Write C# companion console app</td>
+<td>Simple serial port open + ReadKey loop</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Add C# Config <code>4</code> sub-session: JSON file → bitmasks →
+upload; download → JSON save</td>
+<td><code>System.Text.Json</code> built into .NET 8</td>
+</tr>
+<tr>
+<td>16</td>
+<td>End-to-end config run on real hardware</td>
+<td>Run all commands; verify EEPROM contents via serial dump</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1 id="12-notes">12. Notes</h1>
+<ol type="1">
+<li>I2C is polled, not interrupt-driven. The MCP23017 INTA/INTB pins are
+wired with 10K pull-ups on both boards but no free Arduino interrupt pin
+is available without reassigning Train (D2) or PBA (D3). Polling every
+10 ms is sufficient for human- operated switches and slow switch
+motors.</li>
+<li>The user says &quot;I2S interface using SDA and SCK&quot; — this is I2C
+(Inter-Integrated Circuit). MCP23017 pin 12 = SCL, pin 13 = SDA. &quot;SCK&quot;
+in the schematic label refers to SCL.</li>
+<li>Penser C, D, E–I end-position feedback is all read via U5 (I2C).
+Pens B retains two direct Arduino pins (the former SCC=D6 and SCD=A3,
+freed by moving C and D to U5). The original DualSignal board had only
+single-level detection; all Penser now have full 3-level detection (Rett
+/ InBetween / Avvik / Fault).</li>
+</ol>
+</body>
+</html>

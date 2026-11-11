@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.10.2" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Plan: Phase 3</title>
+  <style>
+
+html {
+color: #1a1a1a;
+background-color: #fdfdfd;
+}
+body {
+margin: 0 auto;
+max-width: 36em;
+padding-left: 50px;
+padding-right: 50px;
+padding-top: 50px;
+padding-bottom: 50px;
+hyphens: auto;
+overflow-wrap: break-word;
+text-rendering: optimizeLegibility;
+font-kerning: normal;
+}
+@media (max-width: 600px) {
+body {
+font-size: 0.9em;
+padding: 12px;
+}
+h1 {
+font-size: 1.8em;
+}
+}
+@media print {
+html {
+background-color: white;
+}
+body {
+background-color: transparent;
+color: black;
+}
+p, h2, h3 {
+orphans: 3;
+widows: 3;
+}
+h2, h3, h4 {
+page-break-after: avoid;
+}
+}
+p {
+margin: 1em 0;
+}
+a {
+color: #1a1a1a;
+}
+a:visited {
+color: #1a1a1a;
+}
+img {
+max-width: 100%;
+}
+svg {
+height: auto;
+max-width: 100%;
+}
+h1, h2, h3, h4, h5, h6 {
+margin-top: 1.4em;
+}
+h5, h6 {
+font-size: 1em;
+font-style: italic;
+}
+h6 {
+font-weight: normal;
+}
+ol, ul {
+padding-left: 1.7em;
+margin-top: 1em;
+}
+li > ol, li > ul {
+margin-top: 0;
+}
+blockquote {
+margin: 1em 0 1em 1.7em;
+padding-left: 1em;
+border-left: 2px solid #e6e6e6;
+color: #606060;
+}
+code {
+white-space: pre-wrap;
+font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+font-size: 85%;
+margin: 0;
+hyphens: manual;
+}
+pre {
+margin: 1em 0;
+overflow: auto;
+}
+pre code {
+padding: 0;
+overflow: visible;
+overflow-wrap: normal;
+}
+.sourceCode {
+background-color: transparent;
+overflow: visible;
+}
+hr {
+border: none;
+border-top: 1px solid #1a1a1a;
+height: 1px;
+margin: 1em 0;
+}
+table {
+margin: 1em 0;
+border-collapse: collapse;
+width: 100%;
+overflow-x: auto;
+display: block;
+font-variant-numeric: lining-nums tabular-nums;
+}
+table caption {
+margin-bottom: 0.75em;
+}
+tbody {
+margin-top: 0.5em;
+border-top: 1px solid #1a1a1a;
+border-bottom: 1px solid #1a1a1a;
+}
+th {
+border-top: 1px solid #1a1a1a;
+padding: 0.25em 0.5em 0.25em 0.5em;
+}
+td {
+padding: 0.125em 0.5em 0.25em 0.5em;
+}
+header {
+margin-bottom: 4em;
+text-align: center;
+}
+#TOC li {
+list-style: none;
+}
+#TOC ul {
+padding-left: 1.3em;
+}
+#TOC > ul {
+padding-left: 0;
+}
+#TOC a:not(:hover) {
+text-decoration: none;
+}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Plan: Phase 3</h1>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#1-site-scale-9-boards" id="toc-1-site-scale-9-boards">1.
+Site scale: 9 boards</a>
+<ul>
+<li><a href="#11-motor-drive-one-pin-or-two" id="toc-11-motor-drive-one-pin-or-two">1.1 Motor drive: one pin or
+two</a></li>
+<li><a href="#12-combined-boards" id="toc-12-combined-boards">1.2
+Combined boards</a></li>
+<li><a href="#13-per-board-facts-as-described-by-the-site-owner-7-of-8-boards-so-far" id="toc-13-per-board-facts-as-described-by-the-site-owner-7-of-8-boards-so-far">1.3
+Per-board facts, as described by the site owner (7 of 8 boards so
+far)</a></li>
+<li><a href="#14-schema-gaps" id="toc-14-schema-gaps">1.4 Schema
+gaps</a></li>
+<li><a href="#15-still-open" id="toc-15-still-open">1.5 Still
+open</a></li>
+</ul></li>
+<li><a href="#2-multi-chip-scb-support" id="toc-2-multi-chip-scb-support">2. Multi-chip SCB support</a></li>
+<li><a href="#3-pin-level-addressing-any-device-on-any-bit" id="toc-3-pin-level-addressing-any-device-on-any-bit">3. Pin-level
+addressing: any device on any bit</a>
+<ul>
+<li><a href="#31-principle-site-owner-2026-11-11" id="toc-31-principle-site-owner-2026-11-11">3.1 Principle (site owner,
+2026-11-11)</a></li>
+<li><a href="#32-pin-the-one-address-type" id="toc-32-pin-the-one-address-type">3.2 Pin: the one address
+type</a></li>
+<li><a href="#33-layers" id="toc-33-layers">3.3 Layers</a></li>
+<li><a href="#34-rules-for-device-pins" id="toc-34-rules-for-device-pins">3.4 Rules for device pins</a></li>
+<li><a href="#35-eeprom-wire-and-config-changes" id="toc-35-eeprom-wire-and-config-changes">3.5 EEPROM, wire and config
+changes</a></li>
+<li><a href="#36-scans-and-runtime" id="toc-36-scans-and-runtime">3.6
+Scans and runtime</a></li>
+<li><a href="#37-wire-format-as-implemented" id="toc-37-wire-format-as-implemented">3.7 Wire format as
+implemented</a></li>
+<li><a href="#38-order-of-work" id="toc-38-order-of-work">3.8 Order of
+work</a></li>
+</ul></li>
+</ul>
+</nav>
+<p>Collects Phase 3 scope as it&#39;s decided, same pattern as
+<code>PLAN_Phase2.md</code>.</p>
+<h1 id="1-site-scale-9-boards">1. Site scale: 9 boards</h1>
+<p>Declared facts from the site owner:</p>
+<ol type="1">
+<li><strong>9 boards total</strong>, all built around the MCP23017 like
+FCSBR/FCSBL, but each genuinely different, not variations pulled from a
+shared template.</li>
+<li>Of those 9: <strong>6 are SCB</strong> (drive switch motors —
+&quot;switches/penser&quot;, the physical points themselves, matching the old Pens
+A-Z naming), <strong>2 are SVB</strong> (stillverk — operator panel
+switches only, driving nothing directly; &quot;stillverk&quot; is the
+interlocking/panel-control side, not the motor side — corrected from an
+earlier misreading in this doc), <strong>1 is combined</strong> (drives
+switch motors <em>and</em> reads operator panel switches on the same
+physical board). 6+2+1 = 9.</li>
+<li><strong>Three boards are built so far:</strong> Fossli Motors Hoyre,
+Fossli Motors Venstre and Vallekilen Motors. <code>boards.json</code>
+uses these names.</li>
+<li><strong>The status LED is optional</strong> on every board.
+<code>statusLedBit</code> may be left out in
+<code>boards.json</code>.</li>
+<li><strong>Only one board has a dreieskive</strong> — matches what&#39;s
+already built (<code>DreieskivePins</code> nullable, only FCSBR
+populates it). No further change needed here specifically.</li>
+<li><strong>Done:</strong> the board topology is declared in
+<code>boards.json</code> (<code>BoardConfig.Load()</code>), no longer
+compiled into <code>BoardConfig.cs</code>.</li>
+<li><em>(Removed: outdated. The boards are listed in 1.3 and section
+3.)</em></li>
+</ol>
+<h2 id="11-motor-drive-one-pin-or-two">1.1 Motor drive: one pin or
+two</h2>
+<p>How the pins are stored is replaced by section 3. The hardware facts
+below still hold.</p>
+<ol type="1">
+<li><em>(Replaced by 3.4.3: both pins of a two-pin motor are
+stored.)</em></li>
+<li><em>(Replaced by 3.5.4: no board-level flag; each motor lists its
+pins.)</em></li>
+<li><strong>Same H-bridge driver circuit either way.</strong> The
+difference is upstream: one-pin boards generate the second H-bridge line
+from an <strong>external inverter</strong> (FSCB&#39;s 74HC14, see
+<code>PLAN_Phase1.md</code>). Two-pin boards drive both lines directly
+from the MCP23017, no inverter.</li>
+<li><strong>Two inverter variants exist</strong>: one needs an enable
+step after power-up, the other doesn&#39;t. A board with the needs-enabling
+variant declares its inverter-enable pin (<code>inverterEnable</code>),
+set as an output in <code>hardware.json</code>.</li>
+<li><em>(First cut for Vallekilen Motors: in the working tree, never
+committed. Reworked under section 3.)</em></li>
+</ol>
+<h2 id="12-combined-boards">1.2 Combined boards</h2>
+<p><em>(Removed: board categories go, see 3.5.4. A board is described by
+the devices it declares.)</em></p>
+<h2 id="13-per-board-facts-as-described-by-the-site-owner-7-of-8-boards-so-far">1.3
+Per-board facts, as described by the site owner (7 of 8 boards so
+far)</h2>
+<p>Counts and facilities, not yet full switch labels (those come later
+per the site owner) except where already scanned:</p>
+<table>
+<thead>
+<tr>
+<th>Board</th>
+<th>Switch motors</th>
+<th>Notable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fossli Motors Hoyre</td>
+<td>4 (<code>1</code>,<code>3</code>,<code>5/6</code>,<code>7</code> —
+already scanned)</td>
+<td>1 dreieskive, 1 status LED</td>
+</tr>
+<tr>
+<td>Fossli Motors Venstre</td>
+<td>3 (<code>101</code>,<code>2</code>,<code>4</code> — already
+scanned)</td>
+<td>1 signal (3 lamps, 3 bits — see below), 1 status LED</td>
+</tr>
+<tr>
+<td>Sidespor Motors</td>
+<td>3 (<code>H102</code>,<code>H104</code>,<code>H106</code>)</td>
+<td>1 status LED. Being rebuilt &quot;rather equal to Vallekilen Motors&quot;
+(Port-A-only MCP variant, see &quot;Pin-level addressing&quot;) — pin layout
+TBD.</td>
+</tr>
+<tr>
+<td>Havna Motors</td>
+<td>8 (labels TBD)</td>
+<td><strong>all 8 motors are two-bit drive</strong> — the first real
+two-bit board, no longer hypothetical (see &quot;Motor drive&quot; section above).
+Motors live on one MCP23017, feedback on the <em>other</em> — a clean
+chip-per-role split, not mixed per-switch.</td>
+</tr>
+<tr>
+<td>Vallekilen Motors</td>
+<td>1 (<code>V1/4</code>), two-bit drive on Port A bits 0-1 (held like
+every other motor output; <code>00</code> = uninitialized, not a rest
+state)</td>
+<td>Everything on Port A, Port B unused: signal (3 lamps) on bits 2-4;
+bits 5-7 = 2 feedback bits + 1 panel moment switch moved here from the
+Vallekilen panel (Motor Scan finds which: the two bits that change when
+the motor is driven are feedback). No status LED for now.</td>
+</tr>
+<tr>
+<td>Fossli Stillverk (SVB)</td>
+<td>n/a</td>
+<td>10 toggle switches + 1 moment switch (11 total) + 19 LEDs</td>
+</tr>
+<tr>
+<td>Havna Stillverk (SVB)</td>
+<td>n/a</td>
+<td>9 switches + 20 LEDs</td>
+</tr>
+<tr>
+<td>Vallekilen Stillverk (Combined)</td>
+<td>has a motor driver too (count and pins TBD)</td>
+<td>Panel switches + LEDs, plus motor drive — placed here to keep cables
+short. Details TBD.</td>
+</tr>
+</tbody>
+</table>
+<p>Site owner&#39;s own words: &quot;Some of the LEDs on the SVBs have different
+purposes, I&#39;ll come back to that later&quot; — intentionally incomplete, not
+a gap to chase down yet.</p>
+<h2 id="14-schema-gaps">1.4 Schema gaps</h2>
+<ol type="1">
+<li><strong>Signal</strong> (3 lamps: Red/Green1/Green2): <em>done.</em>
+<code>signalBits</code> in <code>boards.json</code>, used by Fossli
+Motors Venstre. Moves to pins in 3.5.4.</li>
+<li><strong>SVB switches/LEDs</strong>: pure-SVB boards (Fossli
+Stillverk, Havna Stillverk) need to declare switch counts (with a
+toggle-vs-moment distinction) and LED counts —
+<code>BoardDeclaration</code> currently carries nothing for SVB-category
+boards beyond name/category/bus/chips.</li>
+</ol>
+<p>Point 2 is still open, waiting for Vallekilen Stillverk and the
+LED-purpose breakdown.</p>
+<h2 id="15-still-open">1.5 Still open</h2>
+<ol type="1">
+<li><em>(Code naming detail, <code>BoardSvb</code>. Settled during
+implementation; nothing for the site owner.)</em></li>
+<li><em>(Answered by 3.5.4: devices declared with pins in
+<code>boards.json</code>.)</em></li>
+</ol>
+<h1 id="2-multi-chip-scb-support">2. Multi-chip SCB support</h1>
+<p><em>(Covered by section 3: every pin carries its own vaddr, so a
+board can use several chips, and a motor&#39;s feedback can be on any chip.
+See 3.4.2 and 3.6.1.)</em></p>
+<h1 id="3-pin-level-addressing-any-device-on-any-bit">3. Pin-level
+addressing: any device on any bit</h1>
+<h2 id="31-principle-site-owner-2026-11-11">3.1 Principle (site owner,
+2026-11-11)</h2>
+<p>Logically the system is one long series of bits covering
+<strong>all</strong> devices: switch motors, switch feedback, panel
+switches, panel LEDs, signal lamps, status LEDs, track detection,
+dreieskive, inverter enable. The bits come in groups of 16, and each
+group has an address: the <strong>virtual address</strong> (vaddr). One
+group is one MCP23017; its 16 bits are Port A (bits 0-7) and Port B
+(bits 8-15). Each bit is input or output
+(<code>hardware.json</code>).</p>
+<p><strong>Port A and Port B have no fixed roles.</strong> Any device
+can sit on any bit, on any MCP, wherever it is on the layout. The code
+has so far assumed roles (motors/LEDs/signals on Port B, feedback/track
+detection on Port A) because the first boards happened to be wired that
+way. That assumption goes.</p>
+<p>Why it matters now: boards are placed to keep cables short and to
+keep the number of components per board low, so devices end up on
+whatever chip is physically closest. There are two MCP23017 module
+variants; on one, Port B is hard to connect, so that variant is used for
+the simple SCBs, which then use Port A only:</p>
+<ol type="1">
+<li><strong>Vallekilen Motors</strong> (0x32): Port A only. A0-A1 =
+two-pin motor <code>V1/4</code>, A2-A4 = signal lamps, A5-A7 = two
+feedback contacts + one panel moment switch moved here from the
+Vallekilen panel (Motor Scan finds which two are feedback). The moment
+switch controls the signal lamps; it is stored as the green-request
+input (panel switch scan, <code>G</code>), and the runtime ignores it
+until the signal algorithm is designed (later).</li>
+<li><strong>Sidespor Motors</strong>: rebuilt &quot;rather equal to
+Vallekilen Motors&quot;. Pin layout TBD. Open: 3 two-pin motors (6 pins) + 6
+feedback = 12 bits, more than one port holds -- either fewer pins per
+motor, or Port B is used, or a second chip.</li>
+<li><strong>Vallekilen Stillverk</strong> (0x33, Combined): panel
+switches and LEDs <strong>and</strong> a motor driver. Count and pins
+TBD.</li>
+</ol>
+<h2 id="32-pin-the-one-address-type">3.2 Pin: the one address type</h2>
+<p>A pin is <code>(vaddr, index 0-15)</code>: 0-7 = A0-A7, 8-15 = B0-B7.
+Every device field that today holds a &quot;bit&quot; (and maybe a port) holds a
+pin instead.</p>
+<ol type="1">
+<li><strong>Text form</strong> (<code>boards.json</code>,
+<code>SystemConfig.json</code>, console):
+<code>A0</code>-<code>A7</code>, <code>B0</code>-<code>B7</code> -- same
+names as on the schematic. A board with more than one chip prefixes the
+chip&#39;s real address when the pin is not on its first chip:
+<code>0x21:B3</code>.</li>
+<li><strong>Wire form</strong> (SCU/SCD) and <strong>EEPROM</strong>:
+one byte 0x00-0x0F next to the record&#39;s vaddr byte; <code>0xFF</code> =
+unset. No separate port field anywhere. (The panel LED table&#39;s
+<code>bit | isB &lt;&lt; 3</code> is already exactly this.)</li>
+</ol>
+<h2 id="33-layers">3.3 Layers</h2>
+<p>Three thin layers, both in firmware and on the PC. Not a class
+hierarchy.</p>
+<ol type="1">
+<li><strong>Chip/bus</strong> -- vaddr to bus + I2C address, register
+read/write. Exists today: <code>resolve_vaddr</code>,
+<code>mcp_read_reg</code>/<code>mcp_write_reg</code>,
+<code>ArduinoDevice</code>.</li>
+<li><strong>Pins</strong> -- the only layer that knows about ports,
+IODIR, OLAT and GPIO.
+<ol type="1">
+<li>Read all 16 pins of a vaddr (GPIOA+GPIOB in one transaction).</li>
+<li>Write a set of pins of one vaddr in <strong>one</strong>
+transaction: read OLATA+OLATB, change the masked bits, write both back
+(OLATA 0x14 and OLATB 0x15 are adjacent, so one sequential I2C write
+covers both). This is how a two-pin motor switches without ever passing
+00/11, even with one pin on A and one on B.</li>
+<li>Firmware: <code>pins_read(vaddr)</code> /
+<code>pins_write(vaddr, mask16, value16)</code>. New serial commands
+<code>PR &lt;vaddr&gt;</code> and
+<code>PW &lt;vaddr&gt; &lt;mask16&gt; &lt;value16&gt;</code> replace
+<code>MR</code>/<code>MW</code>/<code>MBIT</code> for device code
+(<code>MR</code>/<code>MW</code>/<code>MRR</code> stay for Bench Test
+diagnostics).</li>
+<li>PC: a <code>Pin</code> record (vaddr, index;
+<code>Port</code>/<code>Bit</code>/parse/format derived) and a pin I/O
+service behind an interface, on top of <code>IArduinoDevice</code>.</li>
+</ol></li>
+<li><strong>Devices</strong> -- motor, feedback, panel switch, panel
+LED, signal, status LED, track detection, dreieskive, inverter enable.
+They hold <code>Pin</code>s only and never name a port. Scans, Command
+Mode and the runtime loop work on devices.</li>
+</ol>
+<h2 id="34-rules-for-device-pins">3.4 Rules for device pins</h2>
+<ol type="1">
+<li><strong>A two-pin motor&#39;s two pins sit on one vaddr</strong>, so
+they switch in one write and never pass 00/11. Other devices with
+several pins (signal lamps, dreieskive) usually sit on one chip too, but
+nothing requires it.</li>
+<li><strong>A motor&#39;s feedback can be on any chip</strong>: the motor&#39;s
+own chip, another chip of the same board, or a chip on another board.
+Nothing assumes the motor driver and its feedback share a chip. Each
+feedback pin has its own vaddr.</li>
+<li>Two-pin motor: both pins stored explicitly, not &quot;second = first +
+1&quot;. <code>00</code> = not driven yet, not a rest state; motors hold
+their output.</li>
+<li><strong>Every write changes only the pins of the device it
+drives</strong> (masked read-modify-write in one transaction). No code
+writes a whole port from a cached copy. Any chip on any board may mix
+motors, LEDs, signal lamps and inputs, Fossli included.</li>
+<li><strong>Never assume where a switch is, or that it works both
+ways</strong> (site owner&#39;s rule). It may have just been mounted, sit
+between its ends, or fail in one direction. Motor Scan counts a move
+when ONE feedback contact closes, a retry drives the other way, and a
+switch that only works one way can be stored with the one contact found
+(the other stays unset; the motor stays drivable, its feedback is unused
+until both are known). Feedback contacts are pulled up and close to
+ground: Rett pin low = at Rett, Avvik pin low = at Avvik.</li>
+</ol>
+<h2 id="35-eeprom-wire-and-config-changes">3.5 EEPROM, wire and config
+changes</h2>
+<ol type="1">
+<li>Every pin field becomes 0x00-0x0F (+<code>0xFF</code> unset). Port
+fields go:
+<ol type="1">
+<li><code>S</code> switch: motor vaddr, motor pin, <strong>motor pin
+2</strong> (<code>0xFF</code> = one-pin motor), polarity, Rett vaddr +
+pin, Avvik vaddr + pin.</li>
+<li><code>D</code> dreieskive: vaddr, pin 1, pin 2 (explicit), CW
+polarity.</li>
+<li><code>L</code> status LED, <code>G</code> signal, <code>V</code>
+inverter enable, <code>T</code> track detection: pins 0-15
+(<code>V</code> loses its port field).</li>
+<li><code>P</code> panel input: drops the port field, pins 0-15.</li>
+<li><code>Q</code> panel LED: drops the port field, pin 0-15 (same
+EEPROM byte).</li>
+</ol></li>
+<li><strong>EEPROM layout version</strong> in the first 2 bytes
+(0x00-0x01), replacing the magic byte. At boot, a version that doesn&#39;t
+match the firmware&#39;s (a blank <code>0xFFFF</code>, or today&#39;s layout,
+which has no version) is <strong>reported, not acted on</strong>:
+<code>!EEPROM layout vX, firmware expects vY</code>, also shown in
+<code>SI</code> and in the config tool&#39;s Status. While the versions
+differ, the firmware uses nothing from EEPROM: no board bring-up from
+it, no runtime loop, no records read. So old data can&#39;t crash it or
+drive a wrong pin. <strong>The config tool user decides</strong> what to
+do: erase (the whole EEPROM, all 1024 bytes to <code>0xFF</code> except
+the Test/Prod mode byte, then write the new version) or convert, when a
+conversion exists for that version pair. For this change there is none:
+erase and rescan (site owner&#39;s call). The tool asks at connect when the
+versions differ.</li>
+<li>The firmware checks every value it reads from EEPROM (vaddr range,
+pin 0-15, slot numbers) and skips a record that fails, so stray bytes
+can never crash it or drive a wrong pin.</li>
+<li><code>boards.json</code>:
+<code>motorBitFirst</code>/<code>motorBits</code>/<code>motorPort</code>/<code>twoPinDrive</code>
+become <code>motors</code>, one entry per switch: <code>&quot;B1&quot;</code> or
+<code>&quot;A0+A1&quot;</code> (two-pin). <code>statusLed</code>,
+<code>signal</code> (3 pins), <code>trackDetect</code>,
+<code>dreieskive</code> (2 pins), <code>inverterEnable</code> take pins
+(<code>&quot;B7&quot;</code>; <code>&quot;0x21:B3&quot;</code> for the board&#39;s other chip).
+Feedback pins stay discovered, not declared. <code>category</code>
+(SCB/SVB/Combined) goes: a board that declares motors shows up in Motor
+Scan, a board with <code>&quot;panel&quot;: true</code> shows up in the panel
+scans (the panel&#39;s inputs and LEDs are found by the scans, so the flag
+says where to look), and a board can do both. A key from the old schema
+stops the tool at startup with its name, instead of being ignored.</li>
+<li><code>SystemConfig.json</code>: every pin is written
+<code>&quot;0x32:A5&quot;</code>, a motor <code>&quot;0x32:A0+A1&quot;</code>;
+<code>port</code> fields go. Old files are not read (rescan).</li>
+<li><code>hardware.json</code> is unchanged: it is the chip view
+(direction per pin).</li>
+<li><code>EepromCheck</code> checks pins against
+<code>hardware.json</code> direction exactly as today, without assuming
+a port per record type.</li>
+</ol>
+<h2 id="36-scans-and-runtime">3.6 Scans and runtime</h2>
+<ol type="1">
+<li><strong>Motor Scan</strong>: drives each declared motor of the
+picked board, then watches <strong>every input pin of that board&#39;s
+chips</strong> (both ports) until a feedback contact
+<strong>closes</strong> (an input goes low and stays): that is the
+contact of the position reached. The move back finds the other contact
+the same way. A contact that only opens doesn&#39;t count, so a motor that
+starts between its ends (e.g. a two-pin motor at 00) scans too. The
+contacts can be on any of the board&#39;s chips (3.4.2). Nothing else on the
+bus is read, so one board can be scanned on its own and a cable fault
+elsewhere can&#39;t affect it; a chip of the board that doesn&#39;t answer is
+reported and left out. Output pins are ignored (they change with the
+motor itself). The PC polls each chip in turn (<code>PR</code>); the
+settle rule from <code>MPOLL</code> (both contacts changed and stable)
+moves to the PC.</li>
+<li><strong>Signal Scan / Track Detection / Dreieskive / Command Mode /
+Panel scans</strong>: use the declared pins, any port.</li>
+<li><strong>Runtime loop</strong>: watches every vaddr that holds a
+panel input or a feedback pin, 16 bits each; drives motors and LEDs
+through <code>pins_write</code> (rule 3.4.4).</li>
+</ol>
+<h2 id="37-wire-format-as-implemented">3.7 Wire format as
+implemented</h2>
+<p>A pin on the wire is <code>VVPP</code> (vaddr and pin as 4 hex
+digits), <code>FFFF</code> = not set. The per-board device records are
+keyed by the board&#39;s position in <code>boards.json</code> (0-15), so a
+device can sit on any chip.</p>
+<ol type="1">
+<li><code>S &lt;slot&gt; &lt;motor&gt; &lt;motor pin 2|FF&gt; &lt;pol&gt; &lt;rett&gt; &lt;avvik&gt;</code></li>
+<li><code>P &lt;slot&gt; &lt;kind|FF&gt; &lt;target&gt; &lt;pol&gt; &lt;primary&gt; &lt;secondary&gt;</code></li>
+<li><code>Z</code>,
+<code>Q &lt;idx&gt; &lt;pin&gt; &lt;target&gt; &lt;role&gt;</code></li>
+<li><code>D &lt;pinA&gt; &lt;pinB&gt; &lt;cwpol&gt;</code></li>
+<li><code>L|V &lt;board&gt; &lt;pin&gt;</code>,
+<code>G &lt;board&gt; &lt;red&gt; &lt;green1&gt; &lt;green2&gt;</code>,
+<code>T &lt;board&gt; &lt;pin&gt; &lt;activeHigh&gt;</code></li>
+</ol>
+<p><code>SI</code> answers
+<code>SITE 1 MODE P LAYOUT &lt;stored&gt; &lt;expected&gt;</code>.
+<code>MPOLL</code> is gone (Motor Scan polls with <code>PR</code> from
+the PC);
+<code>MBIT</code>/<code>MR</code>/<code>MW</code>/<code>MRR</code>/<code>MDIR</code>/<code>MPU</code>
+stay for Bench Test only. The PC no longer knows any EEPROM address: it
+reads and writes the config only as these records.</p>
+<h2 id="38-order-of-work">3.8 Order of work</h2>
+<ol type="1">
+<li>Pin layer + <code>PR</code>/<code>PW</code> in firmware;
+<code>Pin</code> + pin I/O on the PC. Tests.</li>
+<li>EEPROM layout, SCU/SCD, <code>SystemConfig.json</code>,
+<code>EepromCheck</code> on pins.</li>
+<li><code>boards.json</code> schema on pins; Fossli boards rewritten to
+it.</li>
+<li>Motor Scan (incl. two-pin, any feedback pins, multi-chip), then
+Command Mode, Signal Scan, Track Detection, Dreieskive, panel
+scans.</li>
+<li>Runtime loop on pins.</li>
+<li>Bench: Vallekilen Motors end to end (scan, Command Mode,
+runtime).</li>
+<li>Rescan Fossli Hoyre/Venstre.</li>
+</ol>
+<p>Status 2026-11-11: steps 1-5 are implemented. Firmware compiles; 163
+unit tests pass. Step 1 (<code>PR</code>/<code>PW</code>) is tested on
+Vallekilen Motors; steps 2-5 are not yet run on hardware. The first cut
+of two-pin drive (Port A flag in the motor-bit byte,
+<code>MotorPin.cs</code>) was replaced by <code>MotorPins.cs</code>,
+never committed.</p>
+</body>
+</html>

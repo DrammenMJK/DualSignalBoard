@@ -7,17 +7,17 @@ The controller itself (same Arduino as before) will not interface with any hardw
 
 Later we will also introduce another Arduino connected with a 2x16 display which will be used for monitoring and some small commands.
 
-## Current state
+## 1. Current state
 
 1. There is a first version of the PC DrammenMJKConfig program.  We will continue on this one.
 2. THere is a simulator.ino in a Simulator folder.  We can look at this, and possible use it when we dont have hardware around, and need to work with the PC DrammenMJKConfig.
 3. There is a Firmaware_FirstAttempt folder with a Firmware.ino file. This is a first attempt for only two SCBs and one SVB covered on a single bus, but it shows the principle.  We will not reuse this, but can have a look if needed.
 
-## Phase 1
+## 2. Phase 1
 
 This is the testing phase.  The controller will here communicate directly (I2C) with the "Fossli Switch Control Right Side Board" (FCSBR).  It will be at address 0x20.
 
-### Simulator => Firmware
+### 2.1 Simulator => Firmware
 
 We copy the simulator onto a new folder, called Firmware, and trim off all simulation itself, only keep the communication to the PC, and other layering needed.
 
@@ -25,17 +25,17 @@ The firmware should receive commands from the PC serial link (PSL), and act upon
 
 Tasks:
 
-* Add I2C code, prepare for bus if needed, or we adapt that later.
-* Implement the protocol for receiving SCB commands from the PSL.
+1. Add I2C code, prepare for bus if needed, or we adapt that later.
+2. Implement the protocol for receiving SCB commands from the PSL.
 
-### Switch drivers
+### 2.2 Switch drivers
 
 The switches are driven by an MCP23017 (and an 74HC14 IC, but that's irrellevant for the communication).
 The normal setup is that Port A is reserved for all input, and Port B is for the output.  But in some cases we have to use parts of Port A also for output.
 
 We have wired up the Int A so that we can use that for interrupts to the Arduino.  In this phase we will not implement this.
 
-#### FCSBR content, RIGHT SIDE
+#### 2.2.1 FCSBR content, RIGHT SIDE
 
 FSCBR controls 4 switches and one dreieskive. , and receives feedback from the 4 switches.
 It has one red led that indicates that we have proper communication. THis is common for nearly all boards.
@@ -44,19 +44,19 @@ The address is 0x20.  It will later be added to Bus 2, and then have a virtual a
 
 This led is controlled by the GPB7 pin (port B, pin 7). The line is pulled high at start, since the pin is an input by default, and the red led will light up.  We will set it to output, and set it low, which will stop the red led, indicating we have managed to communicate with the MCP23017 over the I2C bus.
 
-##### Port B config
+##### 2.2.1.1 Port B config
 
 Pin 0-3 controls the switch motors.  High and Low indicate the two directions.  We will through config say which is Switch Closed  and which is Switch Open (Avvik).
 
 Pin 4-5 is dedicated to the dreieskive. Dreieskiven has 3 states, stopped (00 or 11), go one way (01), go opposite way (10). The correct direction is determined through config.
 
-##### Port A config
+##### 2.2.1.2 Port A config
 
 All pins are inputs, There are 4 input values, one per pair, 0-1, 2-3, 4-5, 6-7. Which belongs to which switch is determined through config.  The inputs shall be set to pulled high.
 
 The values are 01 => one side, 10 => the other side, 11 => moving inbetween, 00 => switch is broken/should not happen.
 
-#### FCSBL  Fossli LEFT SIDE
+#### 2.2.2 FCSBL  Fossli LEFT SIDE
 
 VAddre: 0x21
 
@@ -65,22 +65,22 @@ The letters we use there is now converted to numbers.  Will come back to that.
 
 The input comes from the 3 switches, plus input from track detection, a single bit. We have to configure what high and low means.
 
-##### Port B config Left
+##### 2.2.2.1 Port B config Left
 
 Pin 1-4 are motors outputs, but only 1-3 are connected to a real switch motor.
 Pin 5-7 are signal leds outputs
 Pin 8 is the connectivity warning led output.
 
-##### Port A config Left
+##### 2.2.2.2 Port A config Left
 
 Pin 0-5 are switch feedback inputs
 Pin 7 is Track Detection
 
-#### Commonality
+#### 2.2.3 Commonality
 
 All SCBs will have similar setup, but the pin assignments will differ.
 
-### DrammenMJKConfig
+### 2.3 DrammenMJKConfig
 
 The DrammenMJKConfig program has currently the following menu:
 
@@ -102,12 +102,12 @@ This need to be extended, because we need to take into account that we will have
 
 We can also find out closed and open positions, by sending commands to the switch motors and ask the user about positions.  Further, we can assign the correct numbers to these switches which the stillverk can use later.
 
-#### Command mode
+#### 2.3.1 Command mode
 
 So, add a command mode, so we can send direct commands to the switch motors, by giving their number. and if we want them to go closed or open.  That way we can actually operate the switches from the PC.
 
 
-#### Fossli right side switches
+#### 2.3.2 Fossli right side switches
 
 |  Switch numbers |
 | -------|
@@ -119,7 +119,7 @@ So, add a command mode, so we can send direct commands to the switch motors, by 
 
 Switches 5 and 6 is special as they are driven together.
 
-## System description
+## 3. System description
 
 We have 4 buses, 0-3.
 
@@ -130,7 +130,7 @@ SVB 2:  LedAndSwitchesHavna   address 0x22 and 0x23
 
 Virtual addresses the same.
 
-### Buses and boards
+### 3.1 Buses and boards
 
 Bus 1:  Havna and Vallekilen
 
@@ -149,7 +149,7 @@ Sidespor:  Virtual address 0x50
 
 Virtual address:    Bus number * 20 + local address
 
-### SVBs and SCBs controls
+### 3.2 SVBs and SCBs controls
 
 |SVB| Name | Controls SCBs | Bus |
 |---|---|---|
@@ -157,7 +157,7 @@ Virtual address:    Bus number * 20 + local address
 | SVB 2 |  Havna |  Havna SCB, Sidespor SCB | 1 and 3 |
 | SVB 3 | Vallekilen | Vallekilen SCB  | 1 |
 
-### SVB numbers of switches
+### 3.3 SVB numbers of switches
 
 For each SVB the switches (motors) have their own number.  An example is the list above for [Fossli] (#fossli-right-side-switches).
 
@@ -165,7 +165,7 @@ These numbers can be used from the config program, and then used in the config s
 
 The SVB leds are just numbered 0 to max per SVB, and assigned to the switches during the config. 
 
-## Hardware configuration
+## 4. Hardware configuration
 
 The hardware configuration, stored in hardware.json holds information per board on how that board is physically wired.
 

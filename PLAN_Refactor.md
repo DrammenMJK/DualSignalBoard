@@ -1,6 +1,6 @@
 # Refactoring Plan: Move Config Logic from Arduino to C#
 
-## Problem with Current Architecture
+## 1. Problem with Current Architecture
 
 All config logic (scan loops, prompts, EEPROM layout knowledge, decision making) lives
 in the Arduino simulator. When the real firmware is written, every piece of that logic
@@ -9,7 +9,7 @@ behaviour change must be applied in two places.
 
 ---
 
-## Target Architecture
+## 2. Target Architecture
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
@@ -42,13 +42,13 @@ The Arduino side only changes in the hardware layer — the command interface is
 
 ---
 
-## Low-Level Command Protocol
+## 3. Low-Level Command Protocol
 
 All commands are sent as ASCII lines (`\n` terminated). Responses are plain lines
 (no `!` prefix — all go through capture mode). Status/debug lines from the device
 keep the `!` prefix and are displayed immediately as before.
 
-### Commands
+### 3.1 Commands
 
 | Command | Parameters | Response | Meaning |
 |---------|-----------|----------|---------|
@@ -68,16 +68,16 @@ keep the `!` prefix and are displayed immediately as before.
 
 All hex values are two uppercase hex digits (e.g. `10`, `FF`, `A5`).
 
-### Error responses
+### 3.2 Error responses
 Any command that cannot execute returns `ERR <reason>` instead of its normal response.
 
 ---
 
-## What Stays on the Arduino
+## 4. What Stays on the Arduino
 
 Only two things:
 
-### 1. Low-Level Command Library
+### 4.1 Low-Level Command Library
 A `dispatch(line)` function parses the incoming command and calls the appropriate
 hardware function. Thin — no loops, no prompts, no config logic.
 
@@ -92,31 +92,31 @@ loop()
     ...
 ```
 
-### 2. Hardware Layer
-- **Simulator**: arrays simulating Pens positions, switch states, LED states.
-  When `MF` fires a pair, the simulator moves the internal Pens position and
-  activates the corresponding feedback pin so `FW` can return `RETT`/`AVVIK`.
-- **Real firmware**: MCP23017 I2C drivers, actual pin reads, actual motor output.
+### 4.2 Hardware Layer
+1. **Simulator**: arrays simulating Pens positions, switch states, LED states.
+   When `MF` fires a pair, the simulator moves the internal Pens position and
+   activates the corresponding feedback pin so `FW` can return `RETT`/`AVVIK`.
+2. **Real firmware**: MCP23017 I2C drivers, actual pin reads, actual motor output.
 
 The hardware layer is entirely behind the command interface — C# never knows or cares
 which one it is talking to.
 
 ---
 
-## What Moves to C#
+## 5. What Moves to C#
 
 Everything that is currently in `cmdMotorScan()`, `cmdSwitchMapping()`,
 `cmdLedMapping()` in Simulator.ino moves to C#:
 
-- EEPROM region addresses (constants in C#)
-- Site parameters (read once via `SI` command on connect)
-- All scan loops and state tracking (`assigned[]`, `pairDone[]`, `usedLed[]`)
-- All operator prompts and key handling
-- All `buildRemaining()` / `buildRemainingLeds()` string building
-- All "show remaining Pens" logic
-- Motor scan: fires pairs, calls `FW`, interprets `RETT`/`AVVIK`/`TIMEOUT`
-- Switch mapping: calls `MF` to drive Rett, calls `SCA` to detect flip
-- LED mapping: calls `LD` to step through LEDs, operator presses S/N/P in C#
+1. EEPROM region addresses (constants in C#)
+2. Site parameters (read once via `SI` command on connect)
+3. All scan loops and state tracking (`assigned[]`, `pairDone[]`, `usedLed[]`)
+4. All operator prompts and key handling
+5. All `buildRemaining()` / `buildRemainingLeds()` string building
+6. All "show remaining Pens" logic
+7. Motor scan: fires pairs, calls `FW`, interprets `RETT`/`AVVIK`/`TIMEOUT`
+8. Switch mapping: calls `MF` to drive Rett, calls `SCA` to detect flip
+9. LED mapping: calls `LD` to step through LEDs, operator presses S/N/P in C#
 
 `Relay()` mode is **removed** for config commands. C# drives everything directly
 via capture mode. The operator interacts only with C#; C# issues atomic low-level
@@ -124,7 +124,7 @@ commands to the device.
 
 ---
 
-## Site Parameters
+## 6. Site Parameters
 
 On connect, C# sends `SI` and receives: `SITE <first_pens> <last_pens> <num_led_outputs> <num_pairs>`
 
@@ -134,7 +134,7 @@ side (where they belong), exposed only through `SI`.
 
 ---
 
-## EEPROM Layout (owned by C#)
+## 7. EEPROM Layout (owned by C#)
 
 C# holds all region base addresses as constants. The Arduino only provides
 raw `ER`/`EW` access.
@@ -158,9 +158,9 @@ const int LedNoPinSentinel = 0xFE;
 
 ---
 
-## Migration Path
+## 8. Migration Path
 
-### Phase 1 — Define and implement the low-level protocol
+### 8.1 Phase 1 — Define and implement the low-level protocol
 1. Write the command dispatcher for the simulator (thin `loop()` replacement).
 2. Write `ArduinoDevice` class in C# wrapping `ArduinoConnection` with typed methods:
    `Ping()`, `GetSiteInfo()`, `EepromRead(addr)`, `EepromWrite(addr, val)`,
@@ -168,21 +168,21 @@ const int LedNoPinSentinel = 0xFE;
    `ReadSwitch(pin)`, `ScanSwitches(timeoutMs)`, `SetLed(idx, on)`, `AllLedsOff()`.
 3. Verify with a simple test: ping, read EEPROM, fire motor, read feedback.
 
-### Phase 2 — Port config commands to C#
+### 8.2 Phase 2 — Port config commands to C#
 Port one command at a time, using the new `ArduinoDevice` methods.
 Order: `MotorScan` → `SwitchMapping` → `LedMapping` → `MomentSwitch` → `DreieskiveSwitch`.
 After each port, remove the corresponding handler from `Simulator.ino`.
 
-### Phase 3 — Clean up simulator
+### 8.3 Phase 3 — Clean up simulator
 After all commands are ported, the simulator contains only:
-- Hardware simulation arrays and state
-- The command dispatcher (Phase 1)
-- `setup()` / `loop()`
+1. Hardware simulation arrays and state
+2. The command dispatcher (Phase 1)
+3. `setup()` / `loop()`
 
 At this point the simulator and real firmware share the same command interface.
 Writing real firmware = implement the hardware layer behind the same dispatcher.
 
-### Phase 4 — Real firmware
+### 8.4 Phase 4 — Real firmware
 Implement `MF`, `MS`, `FW`, `SW`, `SCA`, `LD`, `LA` against actual MCP23017 I2C.
 EEPROM commands (`ER`, `EW`, `EC`) are identical to the simulator.
 
@@ -190,28 +190,28 @@ EEPROM commands (`ER`, `EW`, `EC`) are identical to the simulator.
 Moving to real firmware means implementing the command interface in real firmware.
 C# changes at this stage should be limited to:
 
-- **Timeouts** — real motors are slower than simulated delays; `FW` and `SCA`
-  timeout values will likely need tuning.
-- **Error handling** — real hardware can fail in ways the simulator never does:
-  I2C bus errors, motors that stall, feedback that never fires. C# will need to
-  handle `ERR` responses gracefully where the simulator always returns `OK`.
-- **Inter-command timing** — small delays may be needed between `MF` and `FW`
-  that the simulator does not require.
-- **Command set gaps** — something may turn out to be impossible with the current
-  command set once real hardware is in front of you. If so, add the missing command
-  to the dispatcher on both sides and update C# — but this is a protocol gap, not
-  a logic change.
+1. **Timeouts** — real motors are slower than simulated delays; `FW` and `SCA`
+   timeout values will likely need tuning.
+2. **Error handling** — real hardware can fail in ways the simulator never does:
+   I2C bus errors, motors that stall, feedback that never fires. C# will need to
+   handle `ERR` responses gracefully where the simulator always returns `OK`.
+3. **Inter-command timing** — small delays may be needed between `MF` and `FW`
+   that the simulator does not require.
+4. **Command set gaps** — something may turn out to be impossible with the current
+   command set once real hardware is in front of you. If so, add the missing command
+   to the dispatcher on both sides and update C# — but this is a protocol gap, not
+   a logic change.
 
 The config logic itself (scan loops, EEPROM layout, operator prompts, remaining-Pens
 tracking) should not need to change.
 
 ---
 
-## What Does NOT Change
+## 9. What Does NOT Change
 
-- `ArduinoConnection` (serial port, read loop, `!` prefix handling, capture mode)
-- `Program.cs` main menu
-- Routing matrix upload/download (already structured protocol, already in C#)
-- EEPROM layout and region addresses
-- `SI` / `RST` / `PING` simple commands
-- Key bindings visible to the operator (same UX, just driven from C#)
+1. `ArduinoConnection` (serial port, read loop, `!` prefix handling, capture mode)
+2. `Program.cs` main menu
+3. Routing matrix upload/download (already structured protocol, already in C#)
+4. EEPROM layout and region addresses
+5. `SI` / `RST` / `PING` simple commands
+6. Key bindings visible to the operator (same UX, just driven from C#)

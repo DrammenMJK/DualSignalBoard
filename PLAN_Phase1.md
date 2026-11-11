@@ -3,26 +3,26 @@
 Implements the Phase 1 scope defined in `PlanExtended.md`. This document is the
 concrete build plan: code layering, protocol, EEPROM layout and task order.
 
-## Relationship to other docs
+## 1. Relationship to other docs
 
-- `PlanExtended.md` is the source of truth for scope and hardware facts. This
-  file only turns it into an implementation plan.
-- `PlanExtended.md` describes a **new, bigger architecture** (SVB + SCB boards,
-  numbered switches, 4 I2C buses via a mux) that supersedes the older
-  letter-based Penser (A–Z) extension of the original DualSignal lamp
-  controller described in `SPECS.md` / `PLAN_PensControl.md` / `PLAN_Refactor.md`.
-- `Firmware_FirstAttempt/Firmware.ino` is an implementation of that **older**
-  Pens-letter system (`MF`/`MS`/`FW`/`SW`/`SCA`, EEPROM Region1–6, Pens A–Z).
-  Per `PlanExtended.md`: "we will not reuse this". It's still useful as a
-  reference for MCP23017 driver code style and pin-encoding tricks, but the
-  command protocol and EEPROM layout below are new and unrelated to Region1–6.
-- `Simulator/Simulator.ino` is the copy source for `Firmware/`. We keep its
-  **transport plumbing** (line reader, capture-mode-safe response format,
-  `!`-prefixed status lines) and its **EEPROM primitive commands**
-  (`PING`/`SI`/`ER`/`EW`/`EC`/`RST`), and discard the simulated-Pens business
-  logic entirely.
+1. `PlanExtended.md` is the source of truth for scope and hardware facts. This
+   file only turns it into an implementation plan.
+2. `PlanExtended.md` describes a **new, bigger architecture** (SVB + SCB boards,
+   numbered switches, 4 I2C buses via a mux) that supersedes the older
+   letter-based Penser (A–Z) extension of the original DualSignal lamp
+   controller described in `SPECS.md` / `PLAN_PensControl.md` / `PLAN_Refactor.md`.
+3. `Firmware_FirstAttempt/Firmware.ino` is an implementation of that **older**
+   Pens-letter system (`MF`/`MS`/`FW`/`SW`/`SCA`, EEPROM Region1–6, Pens A–Z).
+   Per `PlanExtended.md`: "we will not reuse this". It's still useful as a
+   reference for MCP23017 driver code style and pin-encoding tricks, but the
+   command protocol and EEPROM layout below are new and unrelated to Region1–6.
+4. `Simulator/Simulator.ino` is the copy source for `Firmware/`. We keep its
+   **transport plumbing** (line reader, capture-mode-safe response format,
+   `!`-prefixed status lines) and its **EEPROM primitive commands**
+   (`PING`/`SI`/`ER`/`EW`/`EC`/`RST`), and discard the simulated-Pens business
+   logic entirely.
 
-## Guiding architectural decision (revised)
+## 2. Guiding architectural decision (revised)
 
 `PLAN_Refactor.md`'s "config logic lives in C#" rule applies to
 **config-time, interactive** logic — scan loops, operator prompts, "which one
@@ -30,9 +30,9 @@ moved?" bookkeeping. It does **not** mean the PC is the runtime brain: in
 production there is no PC attached. The Arduino (CB) must be able to power up
 and run the layout entirely on its own, driven by:
 
-- its own downloaded EEPROM config (built once, during config sessions), and
-- hardware events on the buses — an SVB's panel switch changing state, later
-  (Phase 2+) triggering the corresponding SCB motor, all inside the firmware.
+1. its own downloaded EEPROM config (built once, during config sessions), and
+2. hardware events on the buses — an SVB's panel switch changing state, later
+   (Phase 2+) triggering the corresponding SCB motor, all inside the firmware.
 
 So the split is:
 
@@ -47,19 +47,19 @@ So the split is:
 
 Practically, this means the wire protocol has two tiers:
 
-- **Raw discovery primitives** (`MDIR`/`MPU`/`MW`/`MR`/`MPOLL`/`MBIT`) — take
-  an explicit `(vaddr, port, bit)` because during Motor Scan that mapping is
-  exactly what's *unknown* and being discovered. These are config-time-only.
-- **Switch-level commands** (`SW`/`SR`, new) — take only a switch **slot**
-  number. No port, no bit, no vaddr. The firmware looks those up itself from
-  the switch table already written into EEPROM by Motor Scan. This is what
-  Command mode uses, and it's the same lookup the future autonomous runtime
-  loop will use — so Command mode is effectively "manually trigger the same
-  resolver the SVB-event loop will call later," not a separate code path.
+1. **Raw discovery primitives** (`MDIR`/`MPU`/`MW`/`MR`/`MPOLL`/`MBIT`) — take
+   an explicit `(vaddr, port, bit)` because during Motor Scan that mapping is
+   exactly what's *unknown* and being discovered. These are config-time-only.
+2. **Switch-level commands** (`SW`/`SR`, new) — take only a switch **slot**
+   number. No port, no bit, no vaddr. The firmware looks those up itself from
+   the switch table already written into EEPROM by Motor Scan. This is what
+   Command mode uses, and it's the same lookup the future autonomous runtime
+   loop will use — so Command mode is effectively "manually trigger the same
+   resolver the SVB-event loop will call later," not a separate code path.
 
 ---
 
-## Virtual addressing
+## 3. Virtual addressing
 
 `PlanExtended.md`'s "System description" section gives the site's full address
 map and states the formula as "Bus number * 20 + local address". The worked
@@ -108,7 +108,7 @@ isn't wired in yet, not "not found".
 
 ---
 
-## Firmware layering (`Firmware/Firmware.ino`)
+## 4. Firmware layering (`Firmware/Firmware.ino`)
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
@@ -158,7 +158,7 @@ hardcoded FSCB's port setup directly in firmware C++ (recompile+reflash
 needed for any port-role change). Now it's a small uploaded table, exactly
 the same shape/spirit as the switch table.
 
-### `hardware.json` and the board hardware table
+### 4.1 `hardware.json` and the board hardware table
 
 Corrected from an earlier whole-port draft: MCP23017's `IODIR`/`GPPU`
 registers are genuinely per-bit, and `PlanExtended.md`'s "Hardware
@@ -168,9 +168,9 @@ output on the Vallekilen combined board, for instance. A whole-port
 `{direction, pullup}` can't express that, so each port is an **8-element
 array**, index 0 = bit 0 .. index 7 = bit 7, each element one of:
 
-- `"out"` — output
-- `"in"` — input, no pull-up
-- `"in-pu"` — input, internal pull-up enabled
+1. `"out"` — output
+2. `"in"` — input, no pull-up
+3. `"in-pu"` — input, internal pull-up enabled
 
 No shared type templates — an earlier draft had a `boardTypes` indirection
 ("SCB" boards all inherit one port layout), which turns out not to fit this
@@ -185,9 +185,9 @@ board just declares its own ports directly.
 and a `chips` array — **1 or 2 MCP23017 entries**, each with its own `vaddr`
 and its own two 8-element port arrays (index 0 = bit 0 .. index 7 = bit 7):
 
-- `"out"` — output
-- `"in"` — input, no pull-up
-- `"in-pu"` — input, internal pull-up enabled
+1. `"out"` — output
+2. `"in"` — input, no pull-up
+3. `"in-pu"` — input, internal pull-up enabled
 
 ```json
 {
@@ -329,7 +329,7 @@ is this specific pin actually connected to here". Keeping purpose out of
 `hardware.json` is what keeps the boot-time bring-up routine fully generic —
 it only ever needs direction and pull-up, never purpose.
 
-### Boot-time hardware bring-up (data-driven — replaces the earlier "C# does it" design)
+### 4.2 Boot-time hardware bring-up (data-driven — replaces the earlier "C# does it" design)
 
 Turning off FSCB's "no comms" red LED (GPB7) was previously sketched as a C#
 startup step. That's wrong for the same reason as everything else here: it
@@ -357,7 +357,7 @@ nothing to any board — ports stay at the MCP23017's own power-on default
 default than the earlier hardcoded-template version, which assumed FSCB's
 specific setup unconditionally.
 
-### Firmware protocol
+### 4.3 Firmware protocol
 
 All addresses/values as 2-digit uppercase hex, same convention as the
 existing `ER`/`EW` commands. `port` is `A` or `B`. `vaddr` is the virtual
@@ -431,13 +431,13 @@ needs to know a slot number (which it gets from its own SVB-name/switch-number
 
 ---
 
-## EEPROM layout (Phase 1, new — unrelated to old Region1–6)
+## 5. EEPROM layout (Phase 1, new — unrelated to old Region1–6)
 
 Two flat, board-agnostic tables, both parallel byte arrays, both applying the
 same "cheap headroom now beats a schema-breaking resize later" reasoning —
 plus a handful of singleton facts that don't need a table at all.
 
-### Fixed board facts (dreieskive, status LED)
+### 5.1 Fixed board facts (dreieskive, status LED)
 
 Not part of the switch table — these aren't discovered per-slot data, they're
 declared, board-specific facts straight from `PlanExtended.md`'s FSCB spec
@@ -463,7 +463,7 @@ determine on its own with no SVB present.
 written from `BoardConfig`'s known constants (FSCB's fixed `(4,5)`) at the
 start of a Motor Scan session, no operator interaction needed.
 
-### Fade config
+### 5.2 Fade config
 
 Also singleton facts, but a different kind from the ones above: not board
 wiring at all, just the fade loop's timing parameters (see
@@ -486,7 +486,7 @@ touches, since there's nothing to discover: the values are simply declared,
 and stay at the ported defaults until someone deliberately retunes the
 dimming.
 
-### SVB switch table
+### 5.3 SVB switch table
 
 A genuinely different concept from the switch table above, so it gets its
 own table rather than being folded into switch or dreieskive records: the
@@ -530,7 +530,7 @@ Wire: `Z` clears the table, then `Q <idx> <vaddr> <port> <bit> <targetSlot>
 <role>` per LED. Stored only — the runtime that lights panel LEDs from switch
 feedback, and the green-request algorithm, are not built yet.
 
-### Board hardware table
+### 5.4 Board hardware table
 
 Indexed by board slot (**16** capacity — plenty; the whole eventual system
 per `PlanExtended.md`'s site map has ~8 boards total). Populated by `HWU`
@@ -544,7 +544,7 @@ from `hardware.json`.
 | `0xE0`–`0xEF` | `BoardGppuA[16]` | 16 |
 | `0xF0`–`0xFF` | `BoardGppuB[16]` | 16 |
 
-### Switch table
+### 5.5 Switch table
 
 Indexed by switch `slot`. Sized for **32 slots** now (only 4 populated in
 Phase 1) rather than exactly 4 — at 6 bytes/slot this costs 192 bytes out of
@@ -588,7 +588,7 @@ for the dreieskive (3-state, not Rett/Avvik) is future scope.
 
 ---
 
-## DrammenMJKConfig layering (C#)
+## 6. DrammenMJKConfig layering (C#)
 
 ```
 ArduinoConnection        — unchanged: serial I/O, ReadLoop, capture mode
@@ -651,7 +651,7 @@ CommandSession (new)       — new top-level mode (sibling of DebugSession /
                              never touches Mcp*/port/bit directly.
 ```
 
-### `BoardConfig` — Phase 1 hardcoded values
+### 6.1 `BoardConfig` — Phase 1 hardcoded values
 
 An SVB owns a **list** of SCB virtual addresses, not a single one — Phase 1
 only populates one entry, but Fossli will have two (Høyre + Venstre) as soon
@@ -696,7 +696,7 @@ the communication".
 readably instead of as raw hex: `static byte VirtualAddress(int bus, byte realAddr) => (byte)(bus * 0x10 + realAddr)`.
 E.g. the future Fossli Høyre entry would read `VirtualAddress(bus: 2, realAddr: 0x20)` → `0x40`.
 
-### Command 1 — Motor scan (Phase 1 scope)
+### 6.2 Command 1 — Motor scan (Phase 1 scope)
 
 Per `PlanExtended.md`: only find/map the 4 switch motors + their feedback
 pairs and Rett/Avvik polarity. **Do not scan for the dreieskive** — its pins
@@ -711,7 +711,7 @@ determine + store open/closed (Rett/Avvik) positions by commanding the motor
 and asking the operator, and let the operator assign the real-world switch
 number (`1`, `3`, `5/6`, `7`) to each discovered motor pin.
 
-#### Discovery algorithm
+#### 6.2.1 Discovery algorithm
 
 One fact fixes the shape of this: **which motor bit maps to which feedback
 pair is exactly what's unknown** going in — the pairs themselves (`0-1`,
@@ -818,7 +818,7 @@ the other menu entries commented out or behind a feature flag rather than
 deleted, since their logic (LED mapping, switch mapping) will very likely be
 reusable in Phase 2 once ported to the generic Mcp* primitives.
 
-### System configuration persistence (`SystemConfig.json`)
+### 6.3 System configuration persistence (`SystemConfig.json`)
 
 **Hardware vs. configuration, precisely**: hardware is whatever is true for
 every board of a given *type*, fixed by its PCB/schematic, regardless of
@@ -851,16 +851,16 @@ saved `SystemConfig.json` alone is enough to repopulate EEPROM. Re-scanning is
 only actually required when the physical wiring itself changed — not for a
 blank/replaced EEPROM or Arduino.
 
-- **Written automatically**: after each slot is confirmed during Motor Scan
-  (not just at the end — so an aborted scan still leaves a `SystemConfig.json`
-  that matches whatever EEPROM actually has).
-- **`J` — new `ConfigSession` menu item** ("System config (upload/download
-  SystemConfig.json)"), alongside `1`, offering:
-  - **Download**: `SCD` → read every configured slot back from EEPROM, write/overwrite `SystemConfig.json`. Useful to regenerate the file if it's ever missing or stale.
-  - **Upload**: read `SystemConfig.json`, send `SCU` + one line per switch, `END` → restores EEPROM from a saved file, e.g. after an EEPROM/Arduino replacement, with no physical re-scan.
-- EEPROM remains authoritative for what firmware actually runs against —
-  `SystemConfig.json` is a mirror, not a second source of truth firmware ever
-  reads from directly.
+1. **Written automatically**: after each slot is confirmed during Motor Scan
+   (not just at the end — so an aborted scan still leaves a `SystemConfig.json`
+   that matches whatever EEPROM actually has).
+2. **`J` — new `ConfigSession` menu item** ("System config (upload/download
+   SystemConfig.json)"), alongside `1`, offering:
+   1. **Download**: `SCD` → read every configured slot back from EEPROM, write/overwrite `SystemConfig.json`. Useful to regenerate the file if it's ever missing or stale.
+   2. **Upload**: read `SystemConfig.json`, send `SCU` + one line per switch, `END` → restores EEPROM from a saved file, e.g. after an EEPROM/Arduino replacement, with no physical re-scan.
+3. EEPROM remains authoritative for what firmware actually runs against —
+   `SystemConfig.json` is a mirror, not a second source of truth firmware ever
+   reads from directly.
 
 Keyed by switch **label**, not raw slot number, so the file stays meaningful
 if slot numbering ever shifts (e.g. Region reshuffle, or Phase 2 inserting a
@@ -979,7 +979,7 @@ same label list Motor Scan uses) before sending the `S` lines, and sends the
 the file itself never needs to know about EEPROM slot numbers at all, only
 labels + wiring facts.
 
-### Command mode (new top-level mode, `CommandSession`)
+### 6.4 Command mode (new top-level mode, `CommandSession`)
 
 Per `PlanExtended.md`: "add a command mode, so we can send direct commands to
 the switch motors, by giving their number... That way we can actually operate
@@ -1006,7 +1006,7 @@ Mcp*-based sketch, precisely because port/bit resolution moved server-side.
 
 ---
 
-## Runtime / production behavior (design note, not Phase 1 scope)
+## 7. Runtime / production behavior (design note, not Phase 1 scope)
 
 Not built in Phase 1, but this is *why* the switch table lives in firmware
 rather than C#: eventually the CB polls each SVB's panel-switch input port,
@@ -1029,18 +1029,18 @@ of every other board's:
 
 Transitions, per device, each power session:
 
-- **First time ever** (this `vaddr` has no entry in the EEPROM board
-  hardware table yet — the existing `BoardVAddr[i] != 0xFF` check already
-  answers this): `UNINITIALIZED → CONFIGURATION → NORMAL`. It has to be
-  configured via the PC tool before it can run.
-- **Every subsequent boot** (already configured): `UNINITIALIZED → NORMAL`
-  directly — no config session needed, same distinction the boot-time
-  hardware bring-up already makes.
-- **PC config tool connects and targets this device** (even one already
-  configured — re-running Motor Scan, Command Mode, a fresh upload):
-  `NORMAL → CONFIGURATION`, back to `NORMAL` when that session ends.
-- **A fade starts** (fading-capable devices only): `NORMAL → FADING`, back
-  to `NORMAL` when the fade's blocking call returns.
+1. **First time ever** (this `vaddr` has no entry in the EEPROM board
+   hardware table yet — the existing `BoardVAddr[i] != 0xFF` check already
+   answers this): `UNINITIALIZED → CONFIGURATION → NORMAL`. It has to be
+   configured via the PC tool before it can run.
+2. **Every subsequent boot** (already configured): `UNINITIALIZED → NORMAL`
+   directly — no config session needed, same distinction the boot-time
+   hardware bring-up already makes.
+3. **PC config tool connects and targets this device** (even one already
+   configured — re-running Motor Scan, Command Mode, a fresh upload):
+   `NORMAL → CONFIGURATION`, back to `NORMAL` when that session ends.
+4. **A fade starts** (fading-capable devices only): `NORMAL → FADING`, back
+   to `NORMAL` when the fade's blocking call returns.
 
 What this buys, precisely, and corrected from an earlier draft that got the
 scope wrong: `FADING` blocks messages **to that one device**, not messages
@@ -1123,7 +1123,7 @@ almost never materializes. A cheap, non-urgent hardening for later: a
 periodic full resync (re-apply the shadow to hardware every so often
 regardless of whether a change was detected), not built now.
 
-## Signal lamp logic (out of scope)
+## 8. Signal lamp logic (out of scope)
 
 The original DualSignal signal-lamp behavior (`SPECS.md`, actual source:
 `SignalLys_2X_Momentbrytere/SignalLys_2X_Momentbrytere.ino`) needs gradual
@@ -1189,19 +1189,19 @@ currently written to hardware." Three more pieces of state exist, and
 they're not all the same *kind* of state — worth not bundling them together
 the way an earlier draft did:
 
-- **Fade parameters** — `FadeMs` (total duration), `FadeSteps` (step count),
-  `PwmPeriodUs` (software-PWM carrier period) — **config, not per-call
-  state**: identical for every fade that ever runs, set once, read every
-  time. Same category as everything else tunable in this plan, so they
-  belong in `SystemConfig.json` (a new `fadeConfig` section) rather than
-  hardcoded — see below.
-- **The end value** — the target pattern the fade is converging toward (the
-  original's `desired[]`, computed fresh by the `ApplyNormalOutputsSlowly()`
-  port on every direction/track-state change). Scoped to one fade call.
-- **Fade progress** — genuinely transient, reset every call: which of the
-  `FadeSteps` steps it's on, the current duty, the step deadline. Purely
-  local loop state, never written to hardware, never shared with anything
-  else, and the only one of the three that actually changes *during* a fade.
+1. **Fade parameters** — `FadeMs` (total duration), `FadeSteps` (step count),
+   `PwmPeriodUs` (software-PWM carrier period) — **config, not per-call
+   state**: identical for every fade that ever runs, set once, read every
+   time. Same category as everything else tunable in this plan, so they
+   belong in `SystemConfig.json` (a new `fadeConfig` section) rather than
+   hardcoded — see below.
+2. **The end value** — the target pattern the fade is converging toward (the
+   original's `desired[]`, computed fresh by the `ApplyNormalOutputsSlowly()`
+   port on every direction/track-state change). Scoped to one fade call.
+3. **Fade progress** — genuinely transient, reset every call: which of the
+   `FadeSteps` steps it's on, the current duty, the step deadline. Purely
+   local loop state, never written to hardware, never shared with anything
+   else, and the only one of the three that actually changes *during* a fade.
 
 None of these three is a second copy of the shadow, so there's nothing to
 keep in sync between them and it — the fade reads its parameters once,
@@ -1211,23 +1211,23 @@ writes.
 
 That leaves interrupts. Two cases, and they resolve differently:
 
-- **Track detection is a read, not a write, so it was never a collision
-  risk in the first place** — on any device, fading or not. It's on Port A;
-  the fade only ever writes Port B. Those are physically distinct MCP23017
-  registers (separate register addresses for GPIO/OLAT per port) — reading
-  Port A at any moment, mid-fade or not, never touches what's sitting in
-  Port B's OLAT. This was never blocked on anything and doesn't need the
-  interleaving mechanism above at all.
-- **A switch command on the *fading device itself* has to wait** — that
-  does mean a motor write to Port B, the same register the fade is
-  toggling, so it's a genuine same-shadow conflict (see Port-output state
-  above). But the fade is at most 1 second, and the physical switch motor's
-  own throw time is "way above that", so queuing it costs nothing
-  meaningful. A switch command on **any other device**, though, isn't in
-  this situation at all — that device isn't `FADING`, so per
-  [Device state](#runtime--production-behavior-design-note-not-phase-1-scope)
-  its message just goes out, interleaved into the fading device's wait
-  windows like anything else targeting a `NORMAL` device.
+1. **Track detection is a read, not a write, so it was never a collision
+   risk in the first place** — on any device, fading or not. It's on Port A;
+   the fade only ever writes Port B. Those are physically distinct MCP23017
+   registers (separate register addresses for GPIO/OLAT per port) — reading
+   Port A at any moment, mid-fade or not, never touches what's sitting in
+   Port B's OLAT. This was never blocked on anything and doesn't need the
+   interleaving mechanism above at all.
+2. **A switch command on the *fading device itself* has to wait** — that
+   does mean a motor write to Port B, the same register the fade is
+   toggling, so it's a genuine same-shadow conflict (see Port-output state
+   above). But the fade is at most 1 second, and the physical switch motor's
+   own throw time is "way above that", so queuing it costs nothing
+   meaningful. A switch command on **any other device**, though, isn't in
+   this situation at all — that device isn't `FADING`, so per
+   [Device state](#runtime--production-behavior-design-note-not-phase-1-scope)
+   its message just goes out, interleaved into the fading device's wait
+   windows like anything else targeting a `NORMAL` device.
 
 The ISR still does the absolute minimum — record that something changed (a
 `volatile` flag, tagged with which device it's for) and return, never
@@ -1244,7 +1244,7 @@ coordinate with the fade while it ran.
 
 ---
 
-## Task order
+## 9. Task order
 
 1. `git mv`/copy `Simulator/Simulator.ino` → `Firmware/Firmware.ino`.
 2. Strip all simulated-Pens state/business logic; keep `readLine`, `dispatch`,
@@ -1273,50 +1273,50 @@ coordinate with the fade while it ran.
 
 ---
 
-## Explicitly deferred (not Phase 1)
+## 10. Explicitly deferred (not Phase 1)
 
-- INTA/interrupt-driven feedback (spec says polling only for now).
-- The physical I2C mux and its channel-select mechanism — the *address encoding*
-  (`vaddr = bus*0x10 + real_addr`) is now settled and implemented in the
-  resolver, but `i2c_select_bus()`'s body (which register/command actually
-  switches the mux to a given bus) is a no-op until the mux hardware/datasheet
-  is in hand.
-- The other 7 boards' `hardware.json` entries (their actual per-chip port
-  arrays) — not deferred as a mechanism (`hardware.json`, `HWU`/`HWD`, the
-  board hardware table, the boot-time bring-up routine are all already
-  generic and board-count-agnostic), just nothing to declare yet since Phase 1
-  only has FSCB. Adding any of them later is purely a data change: one more
-  entry in the `boards` array.
-- Simultaneous multi-chip feedback polling during Motor Scan. The switch-table
-  schema already supports a switch's feedback landing on a different chip
-  than its motor (`SlotFeedbackVAddr` independent of `SlotMotorVAddr`), but
-  `MPOLL` only watches one `vaddr` at a time — actually discovering feedback
-  on the *other* chip of a 2-chip board needs a poll that watches all of a
-  board's chips together and reports which one changed. FSCB is single-chip,
-  so Phase 1 never needs this; build it when the first 2-chip board (e.g. an
-  SVB) is actually scanned.
-- Populating the SVB switch table (`svbSwitches` in `SystemConfig.json`,
-  `SvbSw*` in EEPROM) and `dreieskive.cwPolarity` — needs a Phase 2 discovery
-  flow (the old system's "Command 2 — Manual switch → Pens mapping" and
-  "Command D — Dreieskive switch" both apply here, adapted to the new
-  schema) and an actual SVB board to run it against, neither of which Phase 1
-  has. The table itself is built now; nothing in it is populated yet.
-- The other 4 SCBs, 2 SVBs, and Vallekilen's combined SCB+SVB pair — including
-  the mixed-port cases `PlanExtended.md`'s "Hardware configuration" section
-  describes (a motor bit on an otherwise-LED SVB port, a 3-position toggle
-  input using 2 bits). The per-bit `hardware.json` schema already handles
-  these structurally; there's just nothing to declare yet since Phase 1 only
-  has FSCB, which is uniform per port.
-- Track-signal LEDs with dimming (`PlanExtended.md`: "Signals on track (3
-  leds), used with dimming up/down") living on SCB outputs — same real-time
-  PWM concern as [Signal lamp logic](#signal-lamp-logic-out-of-scope), just
-  now confirmed to be SCB-hosted rather than only on the original DualSignal
-  board. Still native-firmware scope when built, still out of Phase 1 (FSCB
-  has no signal outputs).
-- Multi-board topology config (moving `BoardConfig` from a hardcoded C# value
-  into `SystemConfig.json` alongside the switch-wiring section) — worth doing
-  as soon as board #2 shows up, not before.
-- The autonomous SVB-event-driven runtime loop (see [Runtime / production behavior](#runtime--production-behavior-design-note-not-phase-1-scope)) — Phase 1 only builds the table + resolver + manual trigger (`SW`/`SR`), not the loop that will call them automatically.
-- Signal-lamp PWM/dimming logic ported from the old DualSignal firmware (see [Signal lamp logic](#signal-lamp-logic-out-of-scope)).
-- The second Arduino + 2×16 display.
-- Reconciling/porting the older Pens-letter (A–Z) EEPROM regions and menu commands (2/3/4/M/D) onto the new generic `Mcp*`/switch-table primitives.
+1. INTA/interrupt-driven feedback (spec says polling only for now).
+2. The physical I2C mux and its channel-select mechanism — the *address encoding*
+   (`vaddr = bus*0x10 + real_addr`) is now settled and implemented in the
+   resolver, but `i2c_select_bus()`'s body (which register/command actually
+   switches the mux to a given bus) is a no-op until the mux hardware/datasheet
+   is in hand.
+3. The other 7 boards' `hardware.json` entries (their actual per-chip port
+   arrays) — not deferred as a mechanism (`hardware.json`, `HWU`/`HWD`, the
+   board hardware table, the boot-time bring-up routine are all already
+   generic and board-count-agnostic), just nothing to declare yet since Phase 1
+   only has FSCB. Adding any of them later is purely a data change: one more
+   entry in the `boards` array.
+4. Simultaneous multi-chip feedback polling during Motor Scan. The switch-table
+   schema already supports a switch's feedback landing on a different chip
+   than its motor (`SlotFeedbackVAddr` independent of `SlotMotorVAddr`), but
+   `MPOLL` only watches one `vaddr` at a time — actually discovering feedback
+   on the *other* chip of a 2-chip board needs a poll that watches all of a
+   board's chips together and reports which one changed. FSCB is single-chip,
+   so Phase 1 never needs this; build it when the first 2-chip board (e.g. an
+   SVB) is actually scanned.
+5. Populating the SVB switch table (`svbSwitches` in `SystemConfig.json`,
+   `SvbSw*` in EEPROM) and `dreieskive.cwPolarity` — needs a Phase 2 discovery
+   flow (the old system's "Command 2 — Manual switch → Pens mapping" and
+   "Command D — Dreieskive switch" both apply here, adapted to the new
+   schema) and an actual SVB board to run it against, neither of which Phase 1
+   has. The table itself is built now; nothing in it is populated yet.
+6. The other 4 SCBs, 2 SVBs, and Vallekilen's combined SCB+SVB pair — including
+   the mixed-port cases `PlanExtended.md`'s "Hardware configuration" section
+   describes (a motor bit on an otherwise-LED SVB port, a 3-position toggle
+   input using 2 bits). The per-bit `hardware.json` schema already handles
+   these structurally; there's just nothing to declare yet since Phase 1 only
+   has FSCB, which is uniform per port.
+7. Track-signal LEDs with dimming (`PlanExtended.md`: "Signals on track (3
+   leds), used with dimming up/down") living on SCB outputs — same real-time
+   PWM concern as [Signal lamp logic](#signal-lamp-logic-out-of-scope), just
+   now confirmed to be SCB-hosted rather than only on the original DualSignal
+   board. Still native-firmware scope when built, still out of Phase 1 (FSCB
+   has no signal outputs).
+8. Multi-board topology config (moving `BoardConfig` from a hardcoded C# value
+   into `SystemConfig.json` alongside the switch-wiring section) — worth doing
+   as soon as board #2 shows up, not before.
+9. The autonomous SVB-event-driven runtime loop (see [Runtime / production behavior](#runtime--production-behavior-design-note-not-phase-1-scope)) — Phase 1 only builds the table + resolver + manual trigger (`SW`/`SR`), not the loop that will call them automatically.
+10. Signal-lamp PWM/dimming logic ported from the old DualSignal firmware (see [Signal lamp logic](#signal-lamp-logic-out-of-scope)).
+11. The second Arduino + 2×16 display.
+12. Reconciling/porting the older Pens-letter (A–Z) EEPROM regions and menu commands (2/3/4/M/D) onto the new generic `Mcp*`/switch-table primitives.
