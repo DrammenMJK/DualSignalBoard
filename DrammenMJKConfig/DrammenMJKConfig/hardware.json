@@ -116,6 +116,35 @@
       ]
     },
     {
+      "name": "Vallekilen Motors",
+      "category": "SCB",
+      "chips": [
+        {
+          "vaddr": "0x32",
+          "portA": [
+            "out",
+            "out",
+            "out",
+            "out",
+            "out",
+            "in-pu",
+            "in-pu",
+            "in-pu"
+          ],
+          "portB": [
+            "in-pu",
+            "in-pu",
+            "in-pu",
+            "in-pu",
+            "in-pu",
+            "in-pu",
+            "in-pu",
+            "in-pu"
+          ]
+        }
+      ]
+    },
+    {
       "name": "Unknown board 0x24",
       "category": "SCB",
       "chips": [

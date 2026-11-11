@@ -2,51 +2,48 @@ using System.Text.Json.Serialization;
 
 namespace DrammenMJKConfig;
 
+// SystemConfig.json: what the scans discovered, mirrored from EEPROM. Every
+// pin is written "0x32:A5" (Pin), a motor "0x32:A0+A1" (MotorPins).
+
+// One pens. Polarity = motor pin 1 level that drives to Rett. Rett/Avvik =
+// its feedback contacts, each on any chip.
 sealed class SwitchEntry
 {
-    [JsonPropertyName("motorVAddr")] public string? MotorVAddr { get; set; }
-    [JsonPropertyName("motorBit")] public int? MotorBit { get; set; }
+    [JsonPropertyName("motor")] public MotorPins? Motor { get; set; }
     [JsonPropertyName("polarity")] public int? Polarity { get; set; }
-    [JsonPropertyName("feedbackVAddr")] public string? FeedbackVAddr { get; set; }
-    [JsonPropertyName("feedbackRettBit")] public int? FeedbackRettBit { get; set; }
-    [JsonPropertyName("feedbackAvvikBit")] public int? FeedbackAvvikBit { get; set; }
+    [JsonPropertyName("rett")] public Pin? Rett { get; set; }
+    [JsonPropertyName("avvik")] public Pin? Avvik { get; set; }
 
-    [JsonIgnore] public bool IsConfigured => MotorVAddr != null;
+    [JsonIgnore] public bool IsConfigured => Motor != null;
 }
 
-// Dreieskive's motor side only (bits 4-5 on the SCB) -- see PLAN_Phase1.md for
-// why the SVB control-switch side lives in svbSwitches["dreieskive"] instead.
-// CwPolarity (set by Command D): 0 = base pin high turns it clockwise,
-// 1 = upper pin high turns it clockwise, null = not determined yet.
+// Dreieskive motor side. CwPolarity (set by Config -> 2 -> D): 0 = pin A high turns
+// it clockwise, 1 = pin B high does, null = not found yet.
 sealed class DreieskiveEntry
 {
-    [JsonPropertyName("motorVAddr")] public string? MotorVAddr { get; set; }
-    [JsonPropertyName("motorPinBase")] public int? MotorPinBase { get; set; }
+    [JsonPropertyName("pinA")] public Pin? PinA { get; set; }
+    [JsonPropertyName("pinB")] public Pin? PinB { get; set; }
     [JsonPropertyName("cwPolarity")] public int? CwPolarity { get; set; }
 }
 
-// One board's status LED. Keyed by board name in SystemConfigFile.StatusLeds
-// -- was a single top-level entry until FCSBL showed up with its own status
-// LED distinct from FCSBR's (EEPROM followed the same change, see
-// Firmware.ino's REGION_LED_BIT).
-sealed class StatusLedEntry
+// One board's single-pin device (status LED, inverter enable). Keyed by board name.
+sealed class PinEntry
 {
-    [JsonPropertyName("vaddr")] public string? VAddr { get; set; }
-    [JsonPropertyName("bit")] public int? Bit { get; set; }
+    [JsonPropertyName("pin")] public Pin? Pin { get; set; }
 }
 
 // One SVB panel input, keyed by what it controls: a pens label, "dreieskive"
-// or "askGreen" (the green-request button). `Bit` for a pens switch or the
-// button; `BitCw`/`BitCcw` for the dreieskive's on-off-on toggle. `Polarity`
+// or "askGreen" (the green-request button). `Pin` for a pens switch or the
+// button; `PinCw`/`PinCcw` for the dreieskive's on-off-on toggle. `Polarity`
 // (pens only) = the input level that means the panel switch is at Rett.
 sealed class SvbSwitchEntry
 {
-    [JsonPropertyName("vaddr")] public string? VAddr { get; set; }
-    [JsonPropertyName("port")] public string? Port { get; set; } // "A" or "B"
-    [JsonPropertyName("bit")] public int? Bit { get; set; }
-    [JsonPropertyName("bitCw")] public int? BitCw { get; set; }
-    [JsonPropertyName("bitCcw")] public int? BitCcw { get; set; }
+    [JsonPropertyName("pin")] public Pin? Pin { get; set; }
+    [JsonPropertyName("pinCw")] public Pin? PinCw { get; set; }
+    [JsonPropertyName("pinCcw")] public Pin? PinCcw { get; set; }
     [JsonPropertyName("polarity")] public int? Polarity { get; set; }
+
+    [JsonIgnore] public IEnumerable<Pin> Pins => new[] { Pin, PinCw, PinCcw }.OfType<Pin>();
 }
 
 // One SVB panel LED. Target is a pens label (role "rett"/"avvik") or
@@ -54,9 +51,7 @@ sealed class SvbSwitchEntry
 // (2 Rett + 1 Avvik) -- just more entries with the same target.
 sealed class PanelLedEntry
 {
-    [JsonPropertyName("vaddr")] public string? VAddr { get; set; }
-    [JsonPropertyName("port")] public string? Port { get; set; } // "A" or "B"
-    [JsonPropertyName("bit")] public int? Bit { get; set; }
+    [JsonPropertyName("pin")] public Pin? Pin { get; set; }
     [JsonPropertyName("target")] public string? Target { get; set; }
     [JsonPropertyName("role")] public string? Role { get; set; }
 
@@ -68,30 +63,15 @@ sealed class PanelLedEntry
 
 sealed class SignalEntry
 {
-    [JsonPropertyName("vaddr")] public string? VAddr { get; set; }
-    [JsonPropertyName("redBit")] public int? RedBit { get; set; }
-    [JsonPropertyName("green1Bit")] public int? Green1Bit { get; set; }
-    [JsonPropertyName("green2Bit")] public int? Green2Bit { get; set; }
+    [JsonPropertyName("red")] public Pin? Red { get; set; }
+    [JsonPropertyName("green1")] public Pin? Green1 { get; set; }
+    [JsonPropertyName("green2")] public Pin? Green2 { get; set; }
 }
 
-// Keyed by board name in SystemConfigFile.TrackDetections -- was a single
-// top-level entry before FCSBL's track detection made "one per board"
-// necessary, same reasoning as StatusLeds.
 sealed class TrackDetectionEntry
 {
-    [JsonPropertyName("vaddr")] public string? VAddr { get; set; }
-    [JsonPropertyName("bit")] public int? Bit { get; set; }
+    [JsonPropertyName("pin")] public Pin? Pin { get; set; }
     [JsonPropertyName("activeHigh")] public bool? ActiveHigh { get; set; }
-}
-
-// One board's inverter-enable pin -- declared (from boards.json), not
-// discovered, but mirrored here like everything else in SystemConfig.json
-// for visibility/round-trip. Keyed by board name.
-sealed class InverterEnableEntry
-{
-    [JsonPropertyName("vaddr")] public string? VAddr { get; set; }
-    [JsonPropertyName("port")] public string? Port { get; set; } // "A" or "B"
-    [JsonPropertyName("bit")] public int? Bit { get; set; }
 }
 
 sealed class SystemConfigFile
@@ -101,10 +81,10 @@ sealed class SystemConfigFile
     [JsonPropertyName("svb")] public string Svb { get; set; } = "";
     [JsonPropertyName("switches")] public Dictionary<string, SwitchEntry> Switches { get; set; } = new();
     [JsonPropertyName("dreieskive")] public DreieskiveEntry Dreieskive { get; set; } = new();
-    [JsonPropertyName("statusLeds")] public Dictionary<string, StatusLedEntry> StatusLeds { get; set; } = new();
+    [JsonPropertyName("statusLeds")] public Dictionary<string, PinEntry> StatusLeds { get; set; } = new();
     [JsonPropertyName("svbSwitches")] public Dictionary<string, SvbSwitchEntry> SvbSwitches { get; set; } = new();
     [JsonPropertyName("panelLeds")] public List<PanelLedEntry> PanelLeds { get; set; } = new();
     [JsonPropertyName("signals")] public Dictionary<string, SignalEntry> Signals { get; set; } = new();
     [JsonPropertyName("trackDetection")] public Dictionary<string, TrackDetectionEntry> TrackDetections { get; set; } = new();
-    [JsonPropertyName("inverterEnables")] public Dictionary<string, InverterEnableEntry> InverterEnables { get; set; } = new();
+    [JsonPropertyName("inverterEnables")] public Dictionary<string, PinEntry> InverterEnables { get; set; } = new();
 }

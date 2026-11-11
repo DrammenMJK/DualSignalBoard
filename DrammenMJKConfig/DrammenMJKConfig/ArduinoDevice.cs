@@ -2,34 +2,14 @@ using System.Globalization;
 
 namespace DrammenMJKConfig;
 
-// Typed wrapper around ArduinoConnection providing the Phase 1 low-level protocol.
-// Raw discovery primitives (Mcp*) are used only by MotorScan, where the pin
-// mapping is exactly what's being discovered. Switch-table commands (Drive/Read
-// Switch) never mention port/bit -- firmware resolves that itself from the
-// switch table. See PLAN_Phase1.md for the full protocol design.
+// Typed wrapper around ArduinoConnection: one method per serial command. The
+// EEPROM layout is known only to the firmware; the PC reads and writes it as
+// SCU/SCD record lines (SystemConfigJson). See PLAN_Phase3.md, section 3.
 sealed class ArduinoDevice : IArduinoDevice
 {
     readonly ArduinoConnection _conn;
 
     public const byte Unset = 0xFF;
-
-    // EEPROM region addresses (must match Firmware.ino exactly). Dreieskive
-    // motor side is declared, not scanned, and stays a single global slot --
-    // there's exactly one dreieskive for the whole site (FCSBR only).
-    public const int AddrDreieskiveVAddr        = 0x02;
-    public const int AddrDreieskiveMotorPinBase = 0x03;
-    public const int AddrDreieskiveCwPolarity   = 0x04;
-    // Status LED has no fixed address here -- Firmware.ino resolves it
-    // per-board via board_find_slot(), so it's set through SCU's "L" line
-    // (see SetStatusLed below), not a direct EW write.
-
-    // Switch table — 32-slot capacity, parallel byte arrays.
-    public const int RegionSlotMotorVAddr    = 0x10;
-    public const int RegionSlotMotorBit      = 0x30;
-    public const int RegionSlotPolarity      = 0x50;
-    public const int RegionSlotFeedbackRett  = 0x70;
-    public const int RegionSlotFeedbackAvvik = 0x90;
-    public const int RegionSlotFeedbackVAddr = 0x100;
 
     public ArduinoDevice(ArduinoConnection conn) => _conn = conn;
 
@@ -65,13 +45,28 @@ sealed class ArduinoDevice : IArduinoDevice
     // etc.) can safely characterize a new install's wiring before anything
     // is allowed to actually drive the bus. Prod fires up I2C immediately at
     // boot, same as before this gate existed. Returns null on no response.
-    public bool? IsProdMode()
+    public bool? IsProdMode() => SiField("MODE") switch { "P" => true, "T" => false, _ => null };
+
+    // EEPROM layout version stored on the board and the one the firmware
+    // expects (SI). Null on no response or an old firmware.
+    public (int Stored, int Expected)? Layout()
     {
-        string? resp = Ask("SI", 1000);
-        if (resp == null) return null;
-        if (resp.EndsWith("MODE P", StringComparison.Ordinal)) return true;
-        if (resp.EndsWith("MODE T", StringComparison.Ordinal)) return false;
-        return null;
+        string[]? p = SiFields();
+        int i = p == null ? -1 : Array.IndexOf(p, "LAYOUT");
+        return i >= 0 && i + 2 < p!.Length
+            && int.TryParse(p[i + 1], NumberStyles.HexNumber, null, out int stored)
+            && int.TryParse(p[i + 2], NumberStyles.HexNumber, null, out int expected)
+            ? (stored, expected) : null;
+    }
+
+    // "SITE 1 MODE P LAYOUT 0002 0002"
+    string[]? SiFields() => Ask("SI", 1000)?.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+    string? SiField(string key)
+    {
+        string[]? p = SiFields();
+        int i = p == null ? -1 : Array.IndexOf(p, key);
+        return i >= 0 && i + 1 < p!.Length ? p[i + 1] : null;
     }
 
     // Only writes the stored EEPROM byte -- takes effect on the next reset
@@ -89,23 +84,12 @@ sealed class ArduinoDevice : IArduinoDevice
     // EEPROM
     // -------------------------------------------------------------------------
 
-    // Null on no/garbled response -- never Unset, so a dropped read can't
-    // pass for an unconfigured byte.
-    public byte? EepromRead(int addr)
-    {
-        string? resp = Ask($"ER {addr:X2}");
-        if (resp != null && byte.TryParse(resp, NumberStyles.HexNumber, null, out byte val))
-            return val;
-        return null;
-    }
-
-    public bool EepromWrite(int addr, byte val) =>
-        Ask($"EW {addr:X2} {val:X2}") == "OK";
-
-    public bool EepromErase() => Ask("EC", 3000) == "OK";
+    // Erases the whole EEPROM except the Test/Prod mode byte and writes the
+    // firmware's layout version (EC). Up to ~3.5 s for 1 KB of EEPROM.
+    public bool EepromErase() => Ask("EC", 8000) == "OK";
 
     // -------------------------------------------------------------------------
-    // Raw discovery primitives — MotorScan only; not used at runtime.
+    // Raw chip access -- Bench Test and the panel scans' IODIR reads.
     // -------------------------------------------------------------------------
 
     public bool McpSetDirection(byte vaddr, char port, byte mask) =>
@@ -180,23 +164,17 @@ sealed class ArduinoDevice : IArduinoDevice
     }
 
     // Returns the changed byte value, or -1 on timeout/error.
-    public int McpPollChange(byte vaddr, char port, byte baseline, int timeoutMs)
-    {
-        string? resp = Ask($"MPOLL {vaddr:X2} {port} {baseline:X2} {timeoutMs}", timeoutMs + 1500);
-        if (resp == null || resp == "TIMEOUT") return -1;
-        var p = resp.Split(' ');
-        if (p.Length == 2 && p[0] == "CHANGED" && byte.TryParse(p[1], NumberStyles.HexNumber, null, out byte val))
-            return val;
-        return -1;
-    }
-
     public bool McpSetBit(byte vaddr, char port, int bit, bool val) =>
         Ask($"MBIT {vaddr:X2} {port} {bit} {(val ? 1 : 0)}") == "OK";
 
+    public int PinsRead(byte vaddr) =>
+        ushort.TryParse(Ask($"PR {vaddr:X2}"), NumberStyles.HexNumber, null, out ushort pins) ? pins : -1;
+
+    public bool PinsWrite(byte vaddr, ushort mask, ushort value) =>
+        Ask($"PW {vaddr:X2} {mask:X4} {value:X4}") == "OK";
+
     // -------------------------------------------------------------------------
-    // Switch-table read — feedback position of a scanned pens (SR). Driving a
-    // pens is just its one motor bit (McpSetBit); nothing waits on feedback
-    // outside Motor scan.
+    // Switch-table read -- feedback position of a scanned pens (SR).
     // -------------------------------------------------------------------------
 
     public enum SwitchState { Rett, Avvik, Between, Fault, Error }
@@ -268,21 +246,6 @@ sealed class ArduinoDevice : IArduinoDevice
     }
 
     public string? SystemConfigSend(IEnumerable<string> lines) => BulkSend("SCU", lines);
-
-    // Single-line SCU sessions declaring one board fact. Firmware resolves
-    // the EEPROM slot itself via board_find_slot(vaddr) -- the board must
-    // already be in the hardware table (hardware.json uploaded) or these fail.
-    public bool SetStatusLed(byte vaddr, int bit) =>
-        SystemConfigSend([$"L {vaddr:X2} {bit:X2}"]) == null;
-
-    public bool SetSignal(byte vaddr, int redBit, int green1Bit, int green2Bit) =>
-        SystemConfigSend([$"G {vaddr:X2} {redBit:X2} {green1Bit:X2} {green2Bit:X2}"]) == null;
-
-    public bool SetInverterEnable(byte vaddr, char port, int bit) =>
-        SystemConfigSend([$"V {vaddr:X2} {port} {bit:X2}"]) == null;
-
-    public bool SetTrackDetection(byte vaddr, int bit, bool activeHigh) =>
-        SystemConfigSend([$"T {vaddr:X2} {bit:X2} {(activeHigh ? 1 : 0):X2}"]) == null;
 
     // Whole SCD dump as lines (without the END marker). Null on timeout.
     public List<string>? SystemConfigDownload()

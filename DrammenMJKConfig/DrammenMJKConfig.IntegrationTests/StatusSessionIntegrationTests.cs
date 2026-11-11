@@ -9,7 +9,8 @@ public class StatusSessionIntegrationTests
         var (conn, device) = ArduinoTestHelper.Connect();
         using (conn)
         {
-            Assert.DoesNotThrow(() => new StatusSession(device, new SwitchTable(device)).Run());
+            var io = new PinIo(device);
+            Assert.DoesNotThrow(() => new StatusSession(device, io, new SwitchTable(io, new SystemConfigStore(device))).Run());
         }
     }
 

@@ -2,57 +2,47 @@ using NSubstitute;
 
 namespace DrammenMJKConfig.Tests;
 
-// Operate > Motors: which driver bit each motor key flips.
+// Operate: which motor each key drives, and which sections a board shows.
 public class CommandSessionTests
 {
-    IArduinoDevice _arduino = null!;
     CommandSession _session = null!;
-    BoardScb _venstre = null!;
-    int _slot101;
+    Board _venstre = null!;
 
     [SetUp]
     public void Setup()
     {
         TestBoardsFixture.Apply();
-        _arduino = Substitute.For<IArduinoDevice>();
-        _session = new CommandSession(_arduino, new DreieskiveSession(_arduino));
-        _venstre = BoardConfig.Svb.Scbs.Single(s => s.Name == "Fossli Motors Venstre");
-        BoardConfig.TryFindSlotByLabel("101", out _slot101);
-        _arduino.EepromRead(Arg.Any<int>()).Returns((byte?)ArduinoDevice.Unset);
+        var arduino = Substitute.For<IArduinoDevice>();
+        var io = new PinIo(arduino);
+        var store = new SystemConfigStore(arduino);
+        _session = new CommandSession(arduino, io, store, new DreieskiveSession(io, store));
+        _venstre = BoardConfig.BoardNamed("Fossli Motors Venstre")!;
     }
 
     [Test]
-    public void ResolveMotors_SlotReadFails_ReturnsNullInsteadOfDeclaredPin()
+    public void ResolveMotors_NothingScanned_UsesDeclaredPins()
     {
-        _arduino.EepromRead(ArduinoDevice.RegionSlotPolarity + _slot101).Returns((byte?)null);
+        var motors = CommandSession.ResolveMotors(_venstre, new SystemConfigFile());
 
-        Assert.That(_session.ResolveMotors(_venstre), Is.Null);
+        Assert.That(motors.Select(m => (m.Label, m.Slot, m.Motor.ToString())),
+            Is.EqualTo(new[] { ("101", (int?)null, "0x21:B0"), ("2", null, "0x21:B1"), ("4", null, "0x21:B2") }));
     }
 
     [Test]
-    public void ResolveMotors_UnconfiguredSlots_UseDeclaredPins()
+    public void ResolveMotors_ScannedSwitch_UsesStoredPinsAndPolarity()
     {
-        var motors = _session.ResolveMotors(_venstre)!;
+        var onBoard = new SystemConfigFile();
+        onBoard.Switches["101"] = new SwitchEntry { Motor = new MotorPins(new Pin(0x21, 11)), Polarity = 0 };
 
-        Assert.That(motors.Select(m => (m.Slot, m.Bit)), Is.EqualTo(new[] { ((int?)null, 0), (null, 1), (null, 2) }));
-    }
+        var m = CommandSession.ResolveMotors(_venstre, onBoard)[0];
 
-    [Test]
-    public void ResolveMotors_ConfiguredSlot_UsesStoredPinAndPolarity()
-    {
-        _arduino.EepromRead(ArduinoDevice.RegionSlotMotorVAddr + _slot101).Returns((byte?)0x40);
-        _arduino.EepromRead(ArduinoDevice.RegionSlotMotorBit + _slot101).Returns((byte?)3);
-        _arduino.EepromRead(ArduinoDevice.RegionSlotPolarity + _slot101).Returns((byte?)0);
-
-        var m = _session.ResolveMotors(_venstre)![0];
-
-        Assert.That(m, Is.EqualTo(((int?)_slot101, (byte)0x40, 3, (int?)0)));
+        Assert.That((m.Slot, m.Motor.ToString(), m.Polarity), Is.EqualTo(((int?)4, "0x21:B3", (int?)0)));
     }
 
     [Test]
     public void MenuItems_BareBoard_ShowsOnlyInputTest()
     {
-        var bare = new BoardScb("Bare", [0x20], 0, null, [], null, null, null, null);
+        var bare = new Board("Bare", 0, [0x20], []);
 
         Assert.That(_session.MenuItems(bare).Select(i => i.Key), Is.EqualTo(new[] { '5' }));
     }
@@ -60,7 +50,9 @@ public class CommandSessionTests
     [Test]
     public void MenuItems_FullBoard_ShowsEverySection()
     {
-        var full = new BoardScb("Full", [0x20], 0, null, [new BoardSwitch("X1")], (4, 5), ('B', 7), ('A', 7), [0, 2, 4], 6);
+        var full = new Board("Full", 0, [0x20], [new BoardSwitch("X1", new MotorPins(new Pin(0x20, 8)))],
+            Dreieskive: (new Pin(0x20, 12), new Pin(0x20, 13)), StatusLed: new Pin(0x20, 15),
+            Signal: [new Pin(0x20, 0), new Pin(0x20, 1), new Pin(0x20, 2)], InverterEnable: new Pin(0x20, 7), TrackDetect: new Pin(0x20, 6));
 
         Assert.That(_session.MenuItems(full).Select(i => i.Key), Is.EqualTo("1234567".ToCharArray()));
     }

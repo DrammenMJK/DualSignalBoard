@@ -117,7 +117,21 @@ Used to check LED wiring before configuration.
 Stores hardware mappings in EEPROM. Run each command once during initial setup,
 or again whenever the hardware changes.
 
-**Recommended first-time order:** 1 → 2 → 3 → M → D → 4
+The config menu has five groups; each opens its own submenu (Q = back):
+
+| Key | Group        | Contents                                                                 |
+|-----|--------------|--------------------------------------------------------------------------|
+| 1   | Files        | H = hardware.json upload/download, J = SystemConfig.json backup/restore |
+| 2   | Board scans  | 1 = Motor scan, 2 = Signal scan, 3 = Track detection, D = Dreieskive test, E = Edit switch config |
+| 3   | Panel        | 1 = LED scan, 2 = Switch scan, E = Edit panel config, L = LED view, K = LED sync, P = Panel bench test |
+| 4   | Arduino      | V = Verify EEPROM, R = Erase EEPROM, M = Test/Prod mode, A = Restart     |
+| 5   | Low level    | Bench test: raw MCP23017 pins and I2C bus diagnostics                    |
+
+**Recommended first-time order:** 4 → M (Prod) → 1 → H (upload hardware.json) →
+2 → 1, 2, 3, D → 3 → 1, 2.
+
+The command descriptions below predate the pin-level redesign
+(PLAN_Phase3.md, section 3) and the grouped menu; their keys are out of date.
 
 ### Command 1 — Motor scan
 

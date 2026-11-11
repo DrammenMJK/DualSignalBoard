@@ -30,12 +30,13 @@ internal static class ConfigInputHelpers
         return ReadKeyIndex(names.Count(), OneBasedKeys);
     }
 
-    // Board picker over this SVB's SCBs. Null on Esc.
-    internal static BoardScb? PickScb()
+    // Board picker. Null (with a message) on Esc or when there is none.
+    internal static Board? PickBoard(IEnumerable<Board> boards, string noneMessage)
     {
-        var scbs = BoardConfig.Svb.Scbs;
-        int i = PickBoard(scbs.Select(b => b.Name));
+        var list = boards.ToList();
+        if (list.Count == 0) { Console.WriteLine($"  {noneMessage}"); Console.WriteLine(); return null; }
+        int i = PickBoard(list.Select(b => b.Name));
         if (i < 0) Console.WriteLine();
-        return i < 0 ? null : scbs[i];
+        return i < 0 ? null : list[i];
     }
 }

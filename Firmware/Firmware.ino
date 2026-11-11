@@ -1,4 +1,4 @@
-// Firmware.ino — LysKontroll Phase 1 (FSCB/FCSBR over direct I2C)
+// Firmware.ino — LysKontroll (MCP23017 boards over I2C, behind a bus mux)
 //
 // Copied from Simulator.ino and trimmed of all simulated-Pens business logic
 // per PLAN_Phase1.md. Transport plumbing (readLine/dispatch/OK/ERR/status)
@@ -6,8 +6,9 @@
 // spirit from the simulator; everything else is new.
 //
 // No compiled-in board topology: the board hardware table (direction/pullup
-// per MCP23017 chip) and the switch table (which motor bit is which switch)
-// are both EEPROM-backed and populated entirely from the PC side (hardware.json
+// per MCP23017 chip) and the device tables (which pins each switch motor,
+// feedback, panel input and LED uses -- any pin of any chip, PLAN_Phase3.md
+// section 3) are EEPROM-backed and populated entirely from the PC side (hardware.json
 // via HWU, SystemConfig.json via SCU / Motor Scan). See PLAN_Phase1.md for the
 // full design and reasoning.
 //
@@ -27,128 +28,115 @@
 // #include — any function whose signature names one of these types must
 // have the type already visible at that point, not just before its own body.
 struct VAddrResolved { uint8_t bus; uint8_t realAddr; bool ok; };
+// One pens: motor pin(s) on one chip, each feedback pin on any chip.
+// Pins are 0-15 (0-7 = A0-A7, 8-15 = B0-B7); 0xFF = not set.
 struct SwitchRec {
-    uint8_t motorVAddr, motorBit, polarity, fbVAddr, fbRettBit, fbAvvikBit;
-    bool configured;
+    uint8_t motorVAddr, motorPin, motorPin2, polarity, rettVAddr, rettPin, avvikVAddr, avvikPin;
+    bool configured, hasFeedback;
 };
 enum SwitchState : uint8_t { SW_RETT, SW_AVVIK, SW_BETWEEN, SW_FAULT };
-// Runtime loop watch lists (see "Runtime loop" below).
-struct RtPort {
-    uint8_t vaddr, isB;
-    uint8_t stable;     // last debounced value
-    uint8_t candidate;  // value being debounced
-    uint8_t count;      // ticks candidate has been seen in a row
-    bool    valid;      // false until the first debounced read: every bit counts as changed
+// Runtime loop watch lists (see "Runtime loop" below): whole chips, 16 pins each.
+struct RtChip {
+    uint8_t  vaddr;
+    uint16_t stable;     // last debounced value
+    uint16_t candidate;  // value being debounced
+    uint8_t  count;      // ticks candidate has been seen in a row
+    bool     valid;      // false until the first debounced read: every pin counts as changed
 };
-struct RtLedPort { uint8_t vaddr, isB, value; bool dirty; };
+// Panel LEDs per chip: which pins are LEDs (mask) and their wanted levels.
+struct RtLedChip { uint8_t vaddr; uint16_t mask, value; bool dirty; };
 
 // ---------------------------------------------------------------------------
-// EEPROM layout (new — unrelated to the older Pens-letter Region1-6 layout)
+// EEPROM layout, version 2 (PLAN_Phase3.md, section 3). Every device pin is a
+// (vaddr, pin) pair, pin 0-15 (0-7 = A0-A7, 8-15 = B0-B7), 0xFF = not set.
+// No port fields: any device can sit on any pin of any chip.
 // ---------------------------------------------------------------------------
-#define EEPROM_MAGIC_ADDR   0x01
-#define EEPROM_MAGIC_VALUE  0xA5
+// Layout version, 2 bytes little-endian. A stored version that differs from
+// LAYOUT_VERSION is reported at boot and in SI, and nothing else in EEPROM is
+// used until the config tool erases (EC) or converts it.
+#define ADDR_LAYOUT_LO       0x00
+#define ADDR_LAYOUT_HI       0x01
+#define LAYOUT_VERSION       0x0002
 
-// Fixed board fact: dreieskive motor side (declared, not scanned). There is
-// exactly one dreieskive for the whole site (FCSBR only) -- unlike the status
-// LED below, this stays a single slot, not one per board.
-#define ADDR_DREI_VADDR     0x02
-#define ADDR_DREI_PINBASE   0x03
-#define ADDR_DREI_CWPOL     0x04
-
-// Test/Prod mode gate. 'P' = prod: boots exactly like before this existed --
-// Wire.begin() and apply_all_board_hw() fire immediately at startup. Anything
-// else -- including a blank/erased EEPROM byte (0xFF), or 'T' explicitly --
-// is test mode, the default: the TWI peripheral is never touched and SDA/SCL
-// stay plain pulled-up GPIO inputs, so bench diagnostics (I2CD, and probing
-// with a wire by hand) can safely characterize a new install's wiring before
-// anything is allowed to actually drive the bus. See cmdSETMODE. Shorting
-// SDA/SCL to GND is always electrically safe on this hardware regardless of
-// mode -- I2C is open-drain by design (the TWI peripheral only ever pulls
-// low, never drives push-pull high) and I2CD only ever configures these pins
-// as inputs -- but the mode gate exists anyway so an install with a genuine
-// wiring fault gets caught by input-only probing first, deliberately, before
-// firmware ever tries to talk to a board over a cable run that hasn't been
-// verified yet.
+// Test/Prod mode gate. 'P' = prod: Wire.begin() and the EEPROM-driven
+// bring-up run at startup. Anything else -- including a blank/erased byte
+// (0xFF) or 'T' -- is test mode, the default: the TWI peripheral is never
+// touched and SDA/SCL stay plain pulled-up inputs, so bench diagnostics (I2CD,
+// probing with a wire) can characterize a new install's wiring before
+// anything drives the bus. See cmdSETMODE. Kept at its old address and left
+// alone by EC, so an erase never switches I2C off.
 #define ADDR_MODE            0x05
 #define MODE_PROD            ((uint8_t)'P')
 
-// 0x07-0x0B previously held digital-fade timing (fadeMs/fadeSteps/pwmPeriodUs)
-// for the software-PWM signal-lamp fade loop -- removed, signal fading is
-// analog on the board now, not something firmware ever needs to drive.
-// Left unused rather than reclaimed, no reason to renumber everything below.
+// Dreieskive (one per site): pins A and B. CW polarity: 0 = A high turns it
+// clockwise, 1 = B high does, 0xFF = not found yet (then it is never driven).
+#define ADDR_DREI_A_VADDR    0x08
+#define ADDR_DREI_A_PIN      0x09
+#define ADDR_DREI_B_VADDR    0x0A
+#define ADDR_DREI_B_PIN      0x0B
+#define ADDR_DREI_CWPOL      0x0C
 
-// Switch table — 32-slot capacity
+// Switch table -- 32 slots. Motor pin 2 = 0xFF: one-pin motor (the second
+// H-bridge line comes from an inverter); else both motor pins are on the
+// motor vaddr and are always driven opposite. Polarity = level of motor pin 1
+// that drives to Rett.
 #define SWITCH_CAP           32
-#define REGION_SLOT_MVADDR  0x10   // SlotMotorVAddr[32]
-#define REGION_SLOT_MBIT    0x30   // SlotMotorBit[32]
-#define REGION_SLOT_POL     0x50   // SlotPolarity[32]
-#define REGION_SLOT_FBRETT  0x70   // SlotFeedbackRettBit[32]
-#define REGION_SLOT_FBAVVIK 0x90   // SlotFeedbackAvvikBit[32]
-#define REGION_SLOT_FVADDR  0x100  // SlotFeedbackVAddr[32]
+#define REGION_SLOT_MVADDR   0x020
+#define REGION_SLOT_MPIN     0x040
+#define REGION_SLOT_MPIN2    0x060
+#define REGION_SLOT_POL      0x080
+#define REGION_SLOT_RVADDR   0x0A0
+#define REGION_SLOT_RPIN     0x0C0
+#define REGION_SLOT_AVADDR   0x0E0
+#define REGION_SLOT_APIN     0x100
 
-// Board hardware table — 16-slot capacity
+// Board hardware table -- one row per chip (direction and pull-ups).
 #define BOARD_CAP            16
-#define REGION_BOARD_VADDR  0xB0   // BoardVAddr[16]
-#define REGION_BOARD_IODIRA 0xC0   // BoardIodirA[16]
-#define REGION_BOARD_IODIRB 0xD0   // BoardIodirB[16]
-#define REGION_BOARD_GPPUA  0xE0   // BoardGppuA[16]
-#define REGION_BOARD_GPPUB  0xF0   // BoardGppuB[16]
+#define REGION_BOARD_VADDR   0x120
+#define REGION_BOARD_IODIRA  0x130
+#define REGION_BOARD_IODIRB  0x140
+#define REGION_BOARD_GPPUA   0x150
+#define REGION_BOARD_GPPUB   0x160
 
-// SVB switch table — 32-slot capacity (unpopulated in Phase 1, no SVB present)
+// Panel inputs -- 32 slots. Kind: 0 = pens (primary pin, polarity = input
+// level for Rett, target = switch slot), 1 = dreieskive (primary = CW,
+// secondary = CCW), 2 = green request; 0xFF = unused.
 #define SVBSW_CAP            32
-#define REGION_SVBSW_VADDR   0x120 // SvbSwVAddr[32]
-#define REGION_SVBSW_BITPRI  0x140 // SvbSwBitPrimary[32]
-#define REGION_SVBSW_BITSEC  0x160 // SvbSwBitSecondary[32]
-#define REGION_SVBSW_KIND    0x180 // SvbSwKind[32]: 0 = pens, 1 = dreieskive (bitPri CW, bitSec CCW), 2 = green request button
-#define REGION_SVBSW_TGTSLOT 0x1A0 // SvbSwTargetSlot[32]
+#define REGION_SVBSW_KIND    0x170
+#define REGION_SVBSW_TGTSLOT 0x190
+#define REGION_SVBSW_POL     0x1B0
+#define REGION_SVBSW_PRI_V   0x1D0
+#define REGION_SVBSW_PRI_P   0x1F0
+#define REGION_SVBSW_SEC_V   0x210
+#define REGION_SVBSW_SEC_P   0x230
 
-// Status LED — one per board, indexed by the SAME slot the board hardware
-// table (REGION_BOARD_*) assigns that board's vaddr (via board_find_slot()).
-// Was a single slot (0x05/0x06) until FCSBL showed up with its own status
-// LED distinct from FCSBR's. No separate VAddr array needed -- the vaddr for
-// slot N is already BoardVAddr[N]; storing it again here would just be a
-// duplicate of that value.
-#define REGION_LED_BIT       0x1C0 // StatusLedBit[BOARD_CAP] -- 0xFF = no LED for this board slot
-
-// Signal lamp group — 3 bits (Red/Green1/Green2) per board, same board-slot
-// indexing as the status LED above (via board_find_slot()). 0xFF in
-// SignalRed = no signal for this board slot (Green1/Green2 unused then).
-#define REGION_SIGNAL_RED    0x1D0 // SignalRedBit[BOARD_CAP]
-#define REGION_SIGNAL_GREEN1 0x1E0 // SignalGreen1Bit[BOARD_CAP]
-#define REGION_SIGNAL_GREEN2 0x1F0 // SignalGreen2Bit[BOARD_CAP]
-
-// Inverter enable — some one-bit-drive boards need an external inverter
-// (the one that produces the H-bridge's second line from a single MCU bit)
-// actively enabled after bring-up, unlike the always-on inverter variant.
-// Per board-slot, same board_find_slot() indexing as above. Port: 0=A, 1=B
-// (matches MDIR/MW's isB convention elsewhere in this file). 0xFF in Port =
-// no inverter-enable pin for this board slot.
-#define REGION_INVENA_PORT   0x200 // InverterEnablePort[BOARD_CAP]
-#define REGION_INVENA_BIT    0x210 // InverterEnableBit[BOARD_CAP]
-
-// Track detection — one input bit per board-slot (is a train present).
-// ActiveHigh: 1 = high means train present, 0 = low means train present,
-// 0xFF = unset. 0xFF in Bit = no track detection for this board slot.
-#define REGION_TRACK_BIT       0x220 // TrackDetectBit[BOARD_CAP]
-#define REGION_TRACK_ACTIVEHI  0x230 // TrackDetectActiveHigh[BOARD_CAP]
-
-// SVB panel switch extras (appended after the original layout, so nothing
-// above moved): which port the input bit(s) are on, and which input level
-// means the panel switch is at Rett (pens only).
-#define REGION_SVBSW_PORT    0x240 // SvbSwPort[32]: 0 = A, 1 = B
-#define REGION_SVBSW_POL     0x260 // SvbSwPolarity[32]: input level for Rett
-
-// SVB panel LEDs -- one entry per LED. Target is a switch-table slot (pens)
-// or 0xFF for the panel's signal lamp. Role: 0 = Rett, 1 = Avvik (pens),
-// 2 = Red, 3 = Green1, 4 = Green2 (signal). 0xFF in VAddr = unused entry.
-// The runtime loop lights them from the pens feedback (rt_feedback_event).
+// Panel LEDs -- one entry per LED. Target is a switch-table slot (pens) or
+// 0xFF for the panel's signal lamp. Role: 0 = Rett, 1 = Avvik (pens),
+// 2 = Red, 3 = Green1, 4 = Green2 (signal). The runtime loop lights them
+// from the pens feedback (rt_feedback_event).
 #define PLED_CAP             48
-#define REGION_PLED_VADDR    0x280 // PanelLedVAddr[48]
-#define REGION_PLED_PORTBIT  0x2B0 // PanelLedPortBit[48]: bit | (isB << 3)
-#define REGION_PLED_TARGET   0x2E0 // PanelLedTarget[48]
-#define REGION_PLED_ROLE     0x310 // PanelLedRole[48]
+#define REGION_PLED_VADDR    0x250
+#define REGION_PLED_PIN      0x280
+#define REGION_PLED_TARGET   0x2B0
+#define REGION_PLED_ROLE     0x2E0
 
-#define EEPROM_ERASE_END     0x33F // EC clears 0x02..0x33F plus the magic byte
+// Per-board devices, indexed by the board's position in boards.json.
+#define DEV_CAP              16
+#define REGION_LED_VADDR     0x310 // status LED
+#define REGION_LED_PIN       0x320
+#define REGION_SIG_R_VADDR   0x330 // signal: Red, Green1, Green2
+#define REGION_SIG_R_PIN     0x340
+#define REGION_SIG_G1_VADDR  0x350
+#define REGION_SIG_G1_PIN    0x360
+#define REGION_SIG_G2_VADDR  0x370
+#define REGION_SIG_G2_PIN    0x380
+#define REGION_INV_VADDR     0x390 // inverter enable (kept for backup/restore; set up by hardware.json)
+#define REGION_INV_PIN       0x3A0
+#define REGION_TRK_VADDR     0x3B0 // track detection
+#define REGION_TRK_PIN       0x3C0
+#define REGION_TRK_ACTIVEHI  0x3D0 // 1 = high means train present, 0 = low
+
+#define EEPROM_SIZE          0x400
 
 // ---------------------------------------------------------------------------
 // MCP23017 register addresses
@@ -242,6 +230,15 @@ static VAddrResolved resolve_vaddr(uint8_t vaddr) {
 // I2C mux (TCA9548A/PCA9548A/PCA9546A family -- all take one control byte,
 // bit n = channel n enabled). Address 0x70 = all address pins low.
 // ponytail: chip/address assumed, not yet stated in the plans -- change here.
+// A pin read from EEPROM or the wire is used only if it can exist.
+static bool pin_ok(uint8_t vaddr, uint8_t pin) { return pin <= 15 && resolve_vaddr(vaddr).ok; }
+
+static bool g_layoutOk = false; // set in setup() and by EC
+
+static uint16_t stored_layout() {
+    return (uint16_t)(EEPROM.read(ADDR_LAYOUT_LO) | ((uint16_t)EEPROM.read(ADDR_LAYOUT_HI) << 8));
+}
+
 #define MUX_ADDR 0x70
 
 // Selects the bus via the mux, then the caller addresses the real chip.
@@ -292,6 +289,57 @@ static uint8_t mcp_read_reg(uint8_t vaddr, uint8_t reg, bool* okOut) {
     return v;
 }
 
+// A and B register pair in one transaction: `reg` is the A register, reg+1
+// the B register (IOCON.BANK=0 and sequential mode, the power-on defaults).
+// Bits 0-7 = A, 8-15 = B.
+static uint16_t mcp_read_pair(uint8_t vaddr, uint8_t reg, bool* okOut) {
+    if (!g_prodMode) { if (okOut) *okOut = false; return 0xFFFF; }
+    VAddrResolved r = resolve_vaddr(vaddr);
+    if (!r.ok || !i2c_select_bus(r.bus)) { if (okOut) *okOut = false; return 0xFFFF; }
+    Wire.beginTransmission(r.realAddr);
+    Wire.write(reg);
+    if (Wire.endTransmission(false) != 0) { if (okOut) *okOut = false; return 0xFFFF; }
+    Wire.requestFrom((int)r.realAddr, 2);
+    if (Wire.available() < 2) { if (okOut) *okOut = false; return 0xFFFF; }
+    uint8_t a = Wire.read();
+    uint8_t b = Wire.read();
+    if (okOut) *okOut = true;
+    return (uint16_t)(a | ((uint16_t)b << 8));
+}
+
+static void mcp_write_pair(uint8_t vaddr, uint8_t reg, uint16_t val, bool* okOut) {
+    if (!g_prodMode) { if (okOut) *okOut = false; return; }
+    VAddrResolved r = resolve_vaddr(vaddr);
+    if (!r.ok || !i2c_select_bus(r.bus)) { if (okOut) *okOut = false; return; }
+    Wire.beginTransmission(r.realAddr);
+    Wire.write(reg);
+    Wire.write((uint8_t)(val & 0xFF));
+    Wire.write((uint8_t)(val >> 8));
+    uint8_t err = Wire.endTransmission();
+    if (okOut) *okOut = (err == 0);
+}
+
+// ---------------------------------------------------------------------------
+// Pin layer (PLAN_Phase3.md, section 3). A pin is (vaddr, 0-15): 0-7 = A0-A7,
+// 8-15 = B0-B7. The only code that knows about ports, GPIO and OLAT; device
+// code reads and writes pins through these two.
+// ---------------------------------------------------------------------------
+static uint16_t pins_read(uint8_t vaddr, bool* okOut) {
+    return mcp_read_pair(vaddr, MCP_GPIOA, okOut);
+}
+
+// Changes only the pins in `mask`, A and B in one write, so pins that must
+// switch together (a two-pin motor) never pass through a mixed state, even
+// across ports. No shadow copy: reads the latches first, never pushes stale bits.
+static bool pins_write(uint8_t vaddr, uint16_t mask, uint16_t value) {
+    bool okFlag;
+    uint16_t cur = mcp_read_pair(vaddr, MCP_OLATA, &okFlag);
+    if (!okFlag) return false;
+    uint16_t next = (uint16_t)((cur & ~mask) | (value & mask));
+    if (next != cur) mcp_write_pair(vaddr, MCP_OLATA, next, &okFlag);
+    return okFlag;
+}
+
 // ---------------------------------------------------------------------------
 // Board hardware table — data-driven boot-time bring-up, no compiled board topology.
 // ---------------------------------------------------------------------------
@@ -311,7 +359,7 @@ static bool board_alloc_slot(uint8_t* slotOut) {
 
 static void apply_board_hw(uint8_t slot) {
     uint8_t vaddr = EEPROM.read(REGION_BOARD_VADDR + slot);
-    if (vaddr == 0xFF) return;
+    if (!resolve_vaddr(vaddr).ok) return;
     uint8_t iodirA = EEPROM.read(REGION_BOARD_IODIRA + slot);
     uint8_t iodirB = EEPROM.read(REGION_BOARD_IODIRB + slot);
     uint8_t gppuA  = EEPROM.read(REGION_BOARD_GPPUA  + slot);
@@ -338,7 +386,7 @@ static void apply_board_hw(uint8_t slot) {
     // pulse lasting a single I2C register write (tens of microseconds), far
     // too short to produce any mechanical movement on a multi-second switch
     // throw, and never a same-state short since the terminals can't match
-    // while the inverter is live. REGION_INVENA_PORT/BIT (SCU/SCD 'V') still
+    // while the inverter is live. REGION_INV_VADDR/PIN (SCU/SCD 'V') still
     // exists purely for SystemConfig.json backup/restore visibility -- no
     // longer consulted here.
 }
@@ -348,31 +396,54 @@ static void apply_all_board_hw() {
 }
 
 // ---------------------------------------------------------------------------
-// Switch table — resolve_switch() is the one function both SW/SR and the
-// runtime loop (rt_drive_pens) use.
+// Switch table -- resolve_switch() is the one function SW/SR and the runtime
+// loop use. Every value is checked: a slot whose motor pin can't exist is not
+// configured, one whose feedback pins can't exist has no feedback.
 // ---------------------------------------------------------------------------
 static SwitchRec resolve_switch(uint8_t slot) {
     SwitchRec r;
     r.motorVAddr = EEPROM.read(REGION_SLOT_MVADDR + slot);
-    r.configured = (r.motorVAddr != 0xFF);
-    if (!r.configured) return r;
-    r.motorBit   = EEPROM.read(REGION_SLOT_MBIT    + slot);
-    r.polarity   = EEPROM.read(REGION_SLOT_POL     + slot);
-    r.fbVAddr    = EEPROM.read(REGION_SLOT_FVADDR  + slot);
-    r.fbRettBit  = EEPROM.read(REGION_SLOT_FBRETT  + slot);
-    r.fbAvvikBit = EEPROM.read(REGION_SLOT_FBAVVIK + slot);
+    r.motorPin   = EEPROM.read(REGION_SLOT_MPIN   + slot);
+    r.motorPin2  = EEPROM.read(REGION_SLOT_MPIN2  + slot);
+    r.polarity   = EEPROM.read(REGION_SLOT_POL    + slot);
+    r.rettVAddr  = EEPROM.read(REGION_SLOT_RVADDR + slot);
+    r.rettPin    = EEPROM.read(REGION_SLOT_RPIN   + slot);
+    r.avvikVAddr = EEPROM.read(REGION_SLOT_AVADDR + slot);
+    r.avvikPin   = EEPROM.read(REGION_SLOT_APIN   + slot);
+    r.configured = pin_ok(r.motorVAddr, r.motorPin) && r.polarity <= 1 &&
+                   (r.motorPin2 == 0xFF || (r.motorPin2 <= 15 && r.motorPin2 != r.motorPin));
+    r.hasFeedback = pin_ok(r.rettVAddr, r.rettPin) && pin_ok(r.avvikVAddr, r.avvikPin);
     return r;
 }
 
-static SwitchState read_switch_state(const SwitchRec& r, bool* okOut) {
-    uint8_t v = mcp_read_reg(r.fbVAddr, MCP_GPIOA, okOut);
-    if (!*okOut) return SW_FAULT;
-    uint8_t rettVal  = (v >> r.fbRettBit)  & 1;
-    uint8_t avvikVal = (v >> r.fbAvvikBit) & 1;
-    if (rettVal && !avvikVal) return SW_RETT;
-    if (!rettVal && avvikVal) return SW_AVVIK;
+// Drives a pens motor to `level` (motor pin 1's level; a second motor pin
+// gets the opposite) in one write. Motors hold their output.
+static bool drive_motor(const SwitchRec& r, uint8_t level) {
+    uint16_t mask = (uint16_t)1 << r.motorPin;
+    uint16_t value = level ? mask : 0;
+    if (r.motorPin2 != 0xFF) {
+        uint16_t m2 = (uint16_t)1 << r.motorPin2;
+        mask |= m2;
+        if (!level) value |= m2;
+    }
+    return pins_write(r.motorVAddr, mask, value);
+}
+
+// Feedback contacts are pulled up and close to ground: a closed contact
+// reads 0. The Rett contact closes at Rett, the Avvik contact at Avvik.
+static SwitchState feedback_state(uint8_t rettVal, uint8_t avvikVal) {
+    if (!rettVal && avvikVal) return SW_RETT;
+    if (rettVal && !avvikVal) return SW_AVVIK;
     if (rettVal && avvikVal)  return SW_BETWEEN;
-    return SW_FAULT;
+    return SW_FAULT; // both closed
+}
+
+static SwitchState read_switch_state(const SwitchRec& r, bool* okOut) {
+    uint16_t rv = pins_read(r.rettVAddr, okOut);
+    if (!*okOut) return SW_FAULT;
+    uint16_t av = r.avvikVAddr == r.rettVAddr ? rv : pins_read(r.avvikVAddr, okOut);
+    if (!*okOut) return SW_FAULT;
+    return feedback_state((rv >> r.rettPin) & 1, (av >> r.avvikPin) & 1);
 }
 
 static const __FlashStringHelper* switchStateName(SwitchState s) {
@@ -387,130 +458,143 @@ static const __FlashStringHelper* switchStateName(SwitchState s) {
 // ---------------------------------------------------------------------------
 // Runtime loop -- the panel controls the layout with no PC attached.
 // See PLAN_Runtime.md. Event driven, no per-pens state: every 10 ms each
-// watched port (panel inputs + pens feedback) is read once, debounced, and a
-// changed bit is an event:
-//   panel switch changed -> set that pens' motor bit (or run the dreieskive)
+// watched chip (panel inputs + pens feedback, any pins) is read once,
+// debounced, and a changed pin is an event:
+//   panel switch changed -> set that pens' motor (or run the dreieskive)
 //   feedback changed     -> LEDs follow it: left position = both off,
 //                           reached Rett/Avvik = that LED on, 00 = error.
-// Motors move only on panel events. Panel LEDs are active-low.
+// Motors move only on panel events. Panel LEDs are active-low. Every write
+// changes only the pins of the device it drives (pins_write with a mask).
 // ---------------------------------------------------------------------------
-#define RT_TICK_MS     10
-#define RT_DEBOUNCE    3   // same reading this many ticks in a row = stable
-#define RT_PORT_CAP    16
-#define RT_LEDPORT_CAP 8
-
-
+#define RT_TICK_MS      10
+#define RT_DEBOUNCE     3   // same reading this many ticks in a row = stable
+#define RT_CHIP_CAP     16
+#define RT_LEDCHIP_CAP  8
 
 static bool          g_runtimeOn = false;
 static unsigned long g_rtLastTick;
-static RtPort        g_rtPorts[RT_PORT_CAP];
-static uint8_t       g_rtPortCount;
-static RtLedPort     g_rtLedPorts[RT_LEDPORT_CAP];
-static uint8_t       g_rtLedPortCount;
+static RtChip        g_rtChips[RT_CHIP_CAP];
+static uint8_t       g_rtChipCount;
+static RtLedChip     g_rtLedChips[RT_LEDCHIP_CAP];
+static uint8_t       g_rtLedChipCount;
 static uint32_t      g_rtPensError;  // bit per switch slot: feedback reads 00 (both contacts closed)
 static bool          g_rtDreiError;  // dreieskive CW and CCW both active
 
-static void rt_add_port(uint8_t vaddr, uint8_t isB) {
-    for (uint8_t i = 0; i < g_rtPortCount; i++)
-        if (g_rtPorts[i].vaddr == vaddr && g_rtPorts[i].isB == isB) return;
-    if (g_rtPortCount == RT_PORT_CAP) return;
-    RtPort& p = g_rtPorts[g_rtPortCount++];
-    p.vaddr = vaddr; p.isB = isB; p.count = 0; p.valid = false;
+static RtChip* rt_chip(uint8_t vaddr) {
+    for (uint8_t i = 0; i < g_rtChipCount; i++)
+        if (g_rtChips[i].vaddr == vaddr) return &g_rtChips[i];
+    return nullptr;
 }
 
-static RtLedPort* rt_led_port(uint8_t vaddr, uint8_t isB) {
-    for (uint8_t i = 0; i < g_rtLedPortCount; i++)
-        if (g_rtLedPorts[i].vaddr == vaddr && g_rtLedPorts[i].isB == isB) return &g_rtLedPorts[i];
+static void rt_watch(uint8_t vaddr) {
+    if (!resolve_vaddr(vaddr).ok || rt_chip(vaddr) || g_rtChipCount == RT_CHIP_CAP) return;
+    RtChip& c = g_rtChips[g_rtChipCount++];
+    c.vaddr = vaddr; c.count = 0; c.valid = false;
+}
+
+// Debounced level of one pin, or 0xFF while its chip has no stable reading.
+static uint8_t rt_level(uint8_t vaddr, uint8_t pin) {
+    RtChip* c = rt_chip(vaddr);
+    if (!c || !c->valid || pin > 15) return 0xFF;
+    return (uint8_t)((c->stable >> pin) & 1);
+}
+
+static bool rt_changed(const RtChip& c, uint16_t changed, uint8_t vaddr, uint8_t pin) {
+    return vaddr == c.vaddr && pin <= 15 && ((changed >> pin) & 1);
+}
+
+static RtLedChip* rt_led_chip(uint8_t vaddr) {
+    for (uint8_t i = 0; i < g_rtLedChipCount; i++)
+        if (g_rtLedChips[i].vaddr == vaddr) return &g_rtLedChips[i];
     return nullptr;
 }
 
 // Turns every panel LED for this pens slot and role on or off (buffered).
 static void rt_set_led(uint8_t slot, uint8_t role, bool lit) {
     for (uint8_t i = 0; i < PLED_CAP; i++) {
-        uint8_t va = EEPROM.read(REGION_PLED_VADDR + i);
-        if (va == 0xFF || EEPROM.read(REGION_PLED_TARGET + i) != slot || EEPROM.read(REGION_PLED_ROLE + i) != role) continue;
-        uint8_t pb = EEPROM.read(REGION_PLED_PORTBIT + i);
-        RtLedPort* lp = rt_led_port(va, (pb & 0x08) ? 1 : 0);
-        if (!lp) continue;
-        uint8_t mask = (uint8_t)(1 << (pb & 0x07));
-        uint8_t next = lit ? (uint8_t)(lp->value & ~mask) : (uint8_t)(lp->value | mask); // active-low
-        if (next != lp->value) { lp->value = next; lp->dirty = true; }
+        uint8_t va = EEPROM.read(REGION_PLED_VADDR + i), pin = EEPROM.read(REGION_PLED_PIN + i);
+        if (!pin_ok(va, pin) || EEPROM.read(REGION_PLED_TARGET + i) != slot || EEPROM.read(REGION_PLED_ROLE + i) != role) continue;
+        RtLedChip* lc = rt_led_chip(va);
+        if (!lc) continue;
+        uint16_t m = (uint16_t)1 << pin;
+        uint16_t next = lit ? (uint16_t)(lc->value & ~m) : (uint16_t)(lc->value | m); // active-low
+        if (next != lc->value) { lc->value = next; lc->dirty = true; }
     }
 }
 
+// Writes only the LED pins of each chip.
 static void rt_flush_leds() {
-    for (uint8_t i = 0; i < g_rtLedPortCount; i++) {
-        RtLedPort& lp = g_rtLedPorts[i];
-        if (!lp.dirty) continue;
-        bool okFlag;
-        mcp_write_reg(lp.vaddr, lp.isB ? MCP_OLATB : MCP_OLATA, lp.value, &okFlag);
-        if (okFlag) lp.dirty = false; // failed write: retried next tick
+    for (uint8_t i = 0; i < g_rtLedChipCount; i++) {
+        RtLedChip& lc = g_rtLedChips[i];
+        if (lc.dirty && pins_write(lc.vaddr, lc.mask, lc.value)) lc.dirty = false; // failed write: retried next tick
     }
 }
 
-// Read-modify-write one OLATB bit, the same as cmdSW (no shadow: never pushes stale bits).
-static bool rt_set_portb_bit(uint8_t vaddr, uint8_t bit, uint8_t level) {
-    bool okFlag;
-    uint8_t cur = mcp_read_reg(vaddr, MCP_OLATB, &okFlag);
-    if (!okFlag) return false;
-    uint8_t next = level ? (uint8_t)(cur | (1 << bit)) : (uint8_t)(cur & ~(1 << bit));
-    if (next != cur) mcp_write_reg(vaddr, MCP_OLATB, next, &okFlag);
-    return okFlag;
-}
-
-// Pens motor to the panel's position. Motors are stall-hold, so writing the
-// position it already has does nothing.
+// Pens motor to the panel's position. Motors hold their output, so writing
+// the position it already has does nothing.
 static void rt_drive_pens(uint8_t slot, bool rett) {
+    if (slot >= SWITCH_CAP) return;
     SwitchRec r = resolve_switch(slot);
     if (!r.configured) return;
-    rt_set_portb_bit(r.motorVAddr, r.motorBit, rett ? r.polarity : (uint8_t)(1 - r.polarity));
+    drive_motor(r, rett ? r.polarity : (uint8_t)(1 - r.polarity));
 }
 
-// dir: 0 = stop, 1 = CW, 2 = CCW. Upper pin is always base+1 (PLAN_Phase1.md).
-// The off pin drops before the on pin rises, so both are never high together.
+static bool pin_set(uint8_t vaddr, uint8_t pin, bool high) {
+    uint16_t m = (uint16_t)1 << pin;
+    return pins_write(vaddr, m, high ? m : 0);
+}
+
+// dir: 0 = stop, 1 = CW, 2 = CCW. The off pin drops before the on pin rises,
+// so both are never high together. Not driven until CW is known.
 static void rt_drive_dreieskive(uint8_t dir) {
-    uint8_t va = EEPROM.read(ADDR_DREI_VADDR);
-    if (va == 0xFF) return;
-    uint8_t base = EEPROM.read(ADDR_DREI_PINBASE);
-    uint8_t cwBit = EEPROM.read(ADDR_DREI_CWPOL) == 0 ? base : (uint8_t)(base + 1);
-    uint8_t ccwBit = cwBit == base ? (uint8_t)(base + 1) : base;
-    rt_set_portb_bit(va, dir == 1 ? ccwBit : cwBit, 0);
-    if (dir == 0) rt_set_portb_bit(va, ccwBit, 0);
-    else rt_set_portb_bit(va, dir == 1 ? cwBit : ccwBit, 1);
+    uint8_t av = EEPROM.read(ADDR_DREI_A_VADDR), ap = EEPROM.read(ADDR_DREI_A_PIN);
+    uint8_t bv = EEPROM.read(ADDR_DREI_B_VADDR), bp = EEPROM.read(ADDR_DREI_B_PIN);
+    uint8_t pol = EEPROM.read(ADDR_DREI_CWPOL);
+    if (!pin_ok(av, ap) || !pin_ok(bv, bp) || pol > 1) return;
+    uint8_t cwV = pol == 0 ? av : bv, cwP = pol == 0 ? ap : bp;
+    uint8_t ccwV = pol == 0 ? bv : av, ccwP = pol == 0 ? bp : ap;
+    if (dir != 1) pin_set(cwV, cwP, false);
+    if (dir != 2) pin_set(ccwV, ccwP, false);
+    if (dir == 1) pin_set(cwV, cwP, true);
+    if (dir == 2) pin_set(ccwV, ccwP, true);
 }
 
-static void rt_panel_event(const RtPort& p, uint8_t changed) {
+static void rt_panel_event(const RtChip& c, uint16_t changed) {
     for (uint8_t s = 0; s < SVBSW_CAP; s++) {
-        if (EEPROM.read(REGION_SVBSW_VADDR + s) != p.vaddr || EEPROM.read(REGION_SVBSW_PORT + s) != p.isB) continue;
-        uint8_t bitPri = EEPROM.read(REGION_SVBSW_BITPRI + s);
-        uint8_t bitSec = EEPROM.read(REGION_SVBSW_BITSEC + s);
         uint8_t kind = EEPROM.read(REGION_SVBSW_KIND + s);
-        if (kind == 0 && (changed >> bitPri & 1)) {
-            bool rett = ((p.stable >> bitPri) & 1) == EEPROM.read(REGION_SVBSW_POL + s);
-            rt_drive_pens(EEPROM.read(REGION_SVBSW_TGTSLOT + s), rett);
+        if (kind > 1) continue; // kind 2 (green request): not in version 1
+        uint8_t pv = EEPROM.read(REGION_SVBSW_PRI_V + s), pp = EEPROM.read(REGION_SVBSW_PRI_P + s);
+        uint8_t sv = EEPROM.read(REGION_SVBSW_SEC_V + s), sp = EEPROM.read(REGION_SVBSW_SEC_P + s);
+        bool priChanged = rt_changed(c, changed, pv, pp), secChanged = rt_changed(c, changed, sv, sp);
+        if (kind == 0 && priChanged) {
+            uint8_t level = rt_level(pv, pp);
+            if (level > 1) continue;
+            rt_drive_pens(EEPROM.read(REGION_SVBSW_TGTSLOT + s), level == EEPROM.read(REGION_SVBSW_POL + s));
         }
-        else if (kind == 1 && ((changed >> bitPri & 1) || (changed >> bitSec & 1))) {
+        else if (kind == 1 && (priChanged || secChanged)) {
+            uint8_t cwLevel = rt_level(pv, pp), ccwLevel = rt_level(sv, sp);
+            if (cwLevel > 1 || ccwLevel > 1) continue; // other chip not read yet: its own event follows
             // shortcut: dreieskive inputs assumed active-low (pull-up, switch to GND);
             // add a stored polarity if a panel ever wires them the other way.
-            bool cw = !((p.stable >> bitPri) & 1), ccw = !((p.stable >> bitSec) & 1);
+            bool cw = !cwLevel, ccw = !ccwLevel;
             bool both = cw && ccw;
             if (both && !g_rtDreiError) status(F("ERR dreieskive CW and CCW both active -- stopped"));
             g_rtDreiError = both;
             rt_drive_dreieskive(both ? 0 : cw ? 1 : ccw ? 2 : 0);
         }
-        // kind 2 (green request): not in version 1.
     }
 }
 
-static void rt_feedback_event(const RtPort& p, uint8_t changed) {
+static void rt_feedback_event(const RtChip& c, uint16_t changed) {
     for (uint8_t slot = 0; slot < SWITCH_CAP; slot++) {
         SwitchRec r = resolve_switch(slot);
-        if (!r.configured || r.fbVAddr != p.vaddr) continue;
-        if (!((changed >> r.fbRettBit & 1) || (changed >> r.fbAvvikBit & 1))) continue;
-        uint8_t rettVal = (p.stable >> r.fbRettBit) & 1, avvikVal = (p.stable >> r.fbAvvikBit) & 1;
+        if (!r.configured || !r.hasFeedback) continue;
+        if (!rt_changed(c, changed, r.rettVAddr, r.rettPin) && !rt_changed(c, changed, r.avvikVAddr, r.avvikPin)) continue;
+        uint8_t rettVal = rt_level(r.rettVAddr, r.rettPin), avvikVal = rt_level(r.avvikVAddr, r.avvikPin);
+        if (rettVal > 1 || avvikVal > 1) continue; // other chip not read yet: its own event follows
         bool fault = !rettVal && !avvikVal;
-        rt_set_led(slot, 0, rettVal && !avvikVal);  // Rett reached
-        rt_set_led(slot, 1, !rettVal && avvikVal);  // Avvik reached
+        rt_set_led(slot, 0, !rettVal && avvikVal);  // Rett contact closed: Rett reached
+        rt_set_led(slot, 1, rettVal && !avvikVal);  // Avvik contact closed: Avvik reached
         uint32_t bit = (uint32_t)1 << slot;
         if (fault && !(g_rtPensError & bit)) {
             Serial.print(F("!ERR pens "));
@@ -521,64 +605,59 @@ static void rt_feedback_event(const RtPort& p, uint8_t changed) {
     }
 }
 
-static bool rt_is_panel_port(const RtPort& p) {
-    for (uint8_t s = 0; s < SVBSW_CAP; s++)
-        if (EEPROM.read(REGION_SVBSW_VADDR + s) == p.vaddr && EEPROM.read(REGION_SVBSW_PORT + s) == p.isB) return true;
-    return false;
-}
-
 static void rt_tick() {
-    for (uint8_t i = 0; i < g_rtPortCount; i++) {
-        RtPort& p = g_rtPorts[i];
+    for (uint8_t i = 0; i < g_rtChipCount; i++) {
+        RtChip& c = g_rtChips[i];
         bool okFlag;
-        uint8_t v = mcp_read_reg(p.vaddr, p.isB ? MCP_GPIOB : MCP_GPIOA, &okFlag);
-        if (!okFlag) { p.count = 0; continue; } // keep the last stable value, act on nothing
-        if (p.count == 0 || v != p.candidate) { p.candidate = v; p.count = 1; continue; }
-        if (p.count < RT_DEBOUNCE) p.count++;
-        if (p.count < RT_DEBOUNCE || (p.valid && v == p.stable)) continue;
+        uint16_t v = pins_read(c.vaddr, &okFlag);
+        if (!okFlag) { c.count = 0; continue; } // keep the last stable value, act on nothing
+        if (c.count == 0 || v != c.candidate) { c.candidate = v; c.count = 1; continue; }
+        if (c.count < RT_DEBOUNCE) c.count++;
+        if (c.count < RT_DEBOUNCE || (c.valid && v == c.stable)) continue;
 
-        uint8_t changed = p.valid ? (uint8_t)(v ^ p.stable) : 0xFF;
-        p.stable = v;
-        p.valid = true;
-        // Feedback ports are port A (read_switch_state's convention); a chip can be both.
-        if (rt_is_panel_port(p)) rt_panel_event(p, changed);
-        if (!p.isB) rt_feedback_event(p, changed);
+        uint16_t changed = c.valid ? (uint16_t)(v ^ c.stable) : 0xFFFF;
+        c.stable = v;
+        c.valid = true;
+        rt_panel_event(c, changed);
+        rt_feedback_event(c, changed);
     }
     rt_flush_leds();
 }
 
 // Builds the watch lists from EEPROM, darkens every panel LED, and forgets
-// all readings -- so the first debounced read of every port is an event:
+// all readings -- so the first debounced read of every chip is an event:
 // each pens is driven to its panel position and its LED follows the feedback.
 // Used at boot and on "RT 1".
 static void rt_start() {
-    g_rtPortCount = 0;
-    g_rtLedPortCount = 0;
+    g_rtChipCount = 0;
+    g_rtLedChipCount = 0;
     g_rtPensError = 0;
     g_rtDreiError = false;
     for (uint8_t s = 0; s < SVBSW_CAP; s++) {
-        uint8_t va = EEPROM.read(REGION_SVBSW_VADDR + s);
-        if (va != 0xFF) rt_add_port(va, EEPROM.read(REGION_SVBSW_PORT + s));
+        uint8_t kind = EEPROM.read(REGION_SVBSW_KIND + s);
+        if (kind > 1) continue;
+        rt_watch(EEPROM.read(REGION_SVBSW_PRI_V + s));
+        if (kind == 1) rt_watch(EEPROM.read(REGION_SVBSW_SEC_V + s));
     }
     for (uint8_t slot = 0; slot < SWITCH_CAP; slot++) {
         SwitchRec r = resolve_switch(slot);
-        if (r.configured) rt_add_port(r.fbVAddr, 0);
+        if (!r.configured || !r.hasFeedback) continue;
+        rt_watch(r.rettVAddr);
+        rt_watch(r.avvikVAddr);
     }
     for (uint8_t i = 0; i < PLED_CAP; i++) {
-        uint8_t va = EEPROM.read(REGION_PLED_VADDR + i);
-        if (va == 0xFF) continue;
-        uint8_t pb = EEPROM.read(REGION_PLED_PORTBIT + i);
-        uint8_t isB = (pb & 0x08) ? 1 : 0;
-        RtLedPort* lp = rt_led_port(va, isB);
-        if (!lp) {
-            if (g_rtLedPortCount == RT_LEDPORT_CAP) continue;
-            lp = &g_rtLedPorts[g_rtLedPortCount++];
-            bool okFlag;
-            lp->vaddr = va; lp->isB = isB;
-            lp->value = mcp_read_reg(va, isB ? MCP_OLATB : MCP_OLATA, &okFlag); // keep non-LED bits as they are
+        uint8_t va = EEPROM.read(REGION_PLED_VADDR + i), pin = EEPROM.read(REGION_PLED_PIN + i);
+        if (!pin_ok(va, pin)) continue;
+        RtLedChip* lc = rt_led_chip(va);
+        if (!lc) {
+            if (g_rtLedChipCount == RT_LEDCHIP_CAP) continue;
+            lc = &g_rtLedChips[g_rtLedChipCount++];
+            lc->vaddr = va; lc->mask = 0; lc->value = 0;
         }
-        lp->value |= (uint8_t)(1 << (pb & 0x07)); // dark (active-low)
-        lp->dirty = true;
+        uint16_t m = (uint16_t)1 << pin;
+        lc->mask |= m;
+        lc->value |= m; // dark (active-low)
+        lc->dirty = true;
     }
     rt_flush_leds();
     g_rtLastTick = millis();
@@ -612,13 +691,23 @@ static void cmdRT() {
     }
     if (arg[1] != '\0' || (arg[0] != '0' && arg[0] != '1')) { errCmd(F("bad arg -- use 0 or 1")); return; }
     if (!g_prodMode) { errCmd(F("test mode -- runtime needs I2C")); return; }
+    if (arg[0] == '1' && !g_layoutOk) { errCmd(F("eeprom layout -- erase (EC) or convert first")); return; }
     if (arg[0] == '1') rt_start(); else g_runtimeOn = false;
     ok();
 }
 
+// "SITE 1 MODE P LAYOUT <stored> <expected>", versions as 4 hex digits.
 static void cmdSI() {
-    Serial.print(F("SITE 1 MODE "));
-    Serial.println((char)(g_prodMode ? 'P' : 'T'));
+    char buf[40];
+    snprintf(buf, sizeof(buf), "SITE 1 MODE %c LAYOUT %04X %04X", g_prodMode ? 'P' : 'T', stored_layout(), LAYOUT_VERSION);
+    Serial.println(buf);
+}
+
+// Commands that use EEPROM contents refuse while the layout version differs.
+static bool layout_guard() {
+    if (g_layoutOk) return true;
+    errCmd(F("eeprom layout -- erase (EC) or convert first"));
+    return false;
 }
 
 // Test/Prod mode gate ("SETMODE T"/"SETMODE P") -- see ADDR_MODE above for
@@ -650,9 +739,14 @@ static void cmdEW() {
     ok();
 }
 
+// Erases the whole EEPROM except the Test/Prod mode byte, then writes the
+// current layout version. The runtime stops: its lists came from the old data.
 static void cmdEC() {
-    for (uint16_t a = 0x02; a <= EEPROM_ERASE_END; a++) EEPROM.update(a, 0xFF);
-    EEPROM.update(EEPROM_MAGIC_ADDR, 0xFF);
+    g_runtimeOn = false;
+    for (uint16_t a = 0; a < EEPROM_SIZE; a++) if (a != ADDR_MODE) EEPROM.update(a, 0xFF);
+    EEPROM.update(ADDR_LAYOUT_LO, (uint8_t)(LAYOUT_VERSION & 0xFF));
+    EEPROM.update(ADDR_LAYOUT_HI, (uint8_t)(LAYOUT_VERSION >> 8));
+    g_layoutOk = true;
     ok();
 }
 
@@ -825,45 +919,25 @@ static void cmdI2CD() {
     Serial.println(buf);
 }
 
-static void cmdMPOLL() {
-    uint16_t vaddr, baseline, timeoutMs; uint8_t isB;
-    if (!parseHex(strtok(nullptr, " "), &vaddr))      { errCmd(F("bad vaddr"));    return; }
-    if (!parsePort(strtok(nullptr, " "), &isB))       { errCmd(F("bad port"));     return; }
-    if (!parseHex(strtok(nullptr, " "), &baseline))   { errCmd(F("bad baseline")); return; }
-    if (!parseUint(strtok(nullptr, " "), &timeoutMs)) { errCmd(F("bad timeout"));  return; }
+// "PR <vaddr>" -> all 16 pin levels as 4 hex digits (bit 0 = A0, bit 15 = B7).
+static void cmdPR() {
+    uint16_t vaddr;
+    if (!parseHex(strtok(nullptr, " "), &vaddr)) { errCmd(F("bad vaddr")); return; }
+    bool okFlag;
+    uint16_t v = pins_read((uint8_t)vaddr, &okFlag);
+    if (!okFlag) { errCmd(F("i2c")); return; }
+    char buf[5];
+    snprintf(buf, sizeof(buf), "%04X", v);
+    Serial.println(buf);
+}
 
-    // A slow-motion switch's two feedback contacts don't flip together: one
-    // releases early (pulled high) as it leaves the start position, and the
-    // bus sits at that single-bit-changed "between" reading for most of the
-    // multi-second travel -- only the second contact closing at the very end
-    // produces the real, final pair transition. So it's not enough to wait
-    // for a stable reading (the "between" plateau IS stable, just not done);
-    // require at least 2 bits different from baseline, matching the fact
-    // that a real switch transition always flips a whole feedback pair (see
-    // FindPairLow on the C# side, which validates the same thing).
-    const uint8_t SETTLE_SAMPLES = 4; // ~20ms of agreement at 5ms/poll
-    uint8_t reg = isB ? MCP_GPIOB : MCP_GPIOA;
-    unsigned long deadline = millis() + timeoutMs;
-    uint8_t lastVal = (uint8_t)baseline;
-    uint8_t stableCount = 0;
-    while ((long)(millis() - deadline) < 0) {
-        bool okFlag;
-        uint8_t v = mcp_read_reg((uint8_t)vaddr, reg, &okFlag);
-        if (!okFlag) { delay(5); continue; }
-
-        if (v == lastVal) stableCount++;
-        else { lastVal = v; stableCount = 1; }
-
-        uint8_t diffBits = __builtin_popcount((uint8_t)(v ^ (uint8_t)baseline));
-        if (diffBits >= 2 && stableCount >= SETTLE_SAMPLES) {
-            char buf[12];
-            snprintf(buf, sizeof(buf), "CHANGED %02X", v);
-            Serial.println(buf);
-            return;
-        }
-        delay(5);
-    }
-    Serial.println(F("TIMEOUT"));
+// "PW <vaddr> <mask16> <value16>" -> sets the masked pins, one write.
+static void cmdPW() {
+    uint16_t vaddr, mask, value;
+    if (!parseHex(strtok(nullptr, " "), &vaddr)) { errCmd(F("bad vaddr")); return; }
+    if (!parseHex(strtok(nullptr, " "), &mask))  { errCmd(F("bad mask"));  return; }
+    if (!parseHex(strtok(nullptr, " "), &value)) { errCmd(F("bad value")); return; }
+    if (pins_write((uint8_t)vaddr, mask, value)) ok(); else errCmd(F("i2c"));
 }
 
 static void cmdMBIT() {
@@ -903,6 +977,7 @@ static void cmdMBIT() {
 // ---- Board hardware table bulk transfer (HWU/HWD) --------------------------
 
 static void cmdHWU() {
+    if (!layout_guard()) return;
     Serial.println(F("READY"));
     char line[48];
     bool okAll = true;
@@ -938,6 +1013,7 @@ static void cmdHWU() {
 }
 
 static void cmdHWD() {
+    if (!layout_guard()) { Serial.println(F("END")); return; }
     for (uint8_t i = 0; i < BOARD_CAP; i++) {
         uint8_t vaddr = EEPROM.read(REGION_BOARD_VADDR + i);
         if (vaddr == 0xFF) continue;
@@ -956,6 +1032,7 @@ static void cmdHWD() {
 // ---- Switch-table commands (Command mode; later the autonomous loop) ------
 
 static void cmdSW() {
+    if (!layout_guard()) return;
     uint16_t slot, timeoutMs;
     char* slotTok = strtok(nullptr, " ");
     char* posTok  = strtok(nullptr, " ");
@@ -966,17 +1043,12 @@ static void cmdSW() {
 
     SwitchRec r = resolve_switch((uint8_t)slot);
     if (!r.configured) { errCmd(F("unconfigured")); return; }
-
-    uint8_t targetLevel = (posTok[0] == 'R') ? r.polarity : (uint8_t)(1 - r.polarity);
-    bool okFlag;
-    uint8_t cur = mcp_read_reg(r.motorVAddr, MCP_OLATB, &okFlag); // motor bits always Port B
-    if (!okFlag) { errCmd(F("i2c read")); return; }
-    uint8_t next = targetLevel ? (uint8_t)(cur | (1 << r.motorBit)) : (uint8_t)(cur & ~(1 << r.motorBit));
-    mcp_write_reg(r.motorVAddr, MCP_OLATB, next, &okFlag);
-    if (!okFlag) { errCmd(F("i2c write")); return; }
+    if (!drive_motor(r, (posTok[0] == 'R') ? r.polarity : (uint8_t)(1 - r.polarity))) { errCmd(F("i2c")); return; }
+    if (!r.hasFeedback) { ok(); return; }
 
     unsigned long deadline = millis() + timeoutMs;
     while ((long)(millis() - deadline) < 0) {
+        bool okFlag;
         SwitchState s = read_switch_state(r, &okFlag);
         if (okFlag && (s == SW_RETT || s == SW_AVVIK)) {
             Serial.print(F("OK "));
@@ -989,10 +1061,12 @@ static void cmdSW() {
 }
 
 static void cmdSR() {
+    if (!layout_guard()) return;
     uint16_t slot;
     if (!parseUint(strtok(nullptr, " "), &slot) || slot >= SWITCH_CAP) { errCmd(F("bad slot")); return; }
     SwitchRec r = resolve_switch((uint8_t)slot);
     if (!r.configured) { errCmd(F("unconfigured")); return; }
+    if (!r.hasFeedback) { errCmd(F("no feedback")); return; }
     bool okFlag;
     SwitchState s = read_switch_state(r, &okFlag);
     if (!okFlag) { errCmd(F("i2c")); return; }
@@ -1000,8 +1074,40 @@ static void cmdSR() {
 }
 
 // ---- System-config bulk transfer (SCU/SCD) ---------------------------------
+// A pin is written "VVPP": vaddr and pin 0-15 as 4 hex digits, FFFF = not set.
+//   S <slot> <motor VVPP> <motor pin 2|FF> <pol> <rett VVPP> <avvik VVPP>
+//   P <slot> <kind|FF> <target> <pol> <primary VVPP> <secondary VVPP>
+//   Z                                   (clear the panel LED table)
+//   Q <idx> <VVPP> <target> <role>
+//   D <A VVPP> <B VVPP> <cwpol>
+//   L <board> <VVPP>                    (status LED)
+//   G <board> <red> <green1> <green2>   (signal lamps)
+//   V <board> <VVPP>                    (inverter enable)
+//   T <board> <VVPP> <activeHigh>       (track detection)
+// <board> is the board's position in boards.json (0-15).
+
+static bool parsePinRef(const char* s, uint8_t* vaddr, uint8_t* pin) {
+    uint16_t v;
+    if (!s || strlen(s) != 4 || !parseHex(s, &v)) return false;
+    *vaddr = (uint8_t)(v >> 8);
+    *pin = (uint8_t)(v & 0xFF);
+    return v == 0xFFFF || pin_ok(*vaddr, *pin);
+}
+
+static bool parseByte(const char* s, uint8_t* out) {
+    uint16_t v;
+    if (!parseHex(s, &v) || v > 0xFF) return false;
+    *out = (uint8_t)v;
+    return true;
+}
+
+static void put_pin(uint16_t vaddrAddr, uint16_t pinAddr, uint8_t vaddr, uint8_t pin) {
+    EEPROM.update(vaddrAddr, vaddr);
+    EEPROM.update(pinAddr, pin);
+}
 
 static void cmdSCU() {
+    if (!layout_guard()) return;
     Serial.println(F("READY"));
     char line[48];
     bool okAll = true;
@@ -1010,236 +1116,173 @@ static void cmdSCU() {
         if (strcmp_P(line, PSTR("END")) == 0) break;
 
         char* tag = strtok(line, " ");
-        if (!tag) { Serial.println(F("ERR empty")); okAll = false; break; }
+        bool parsed = false;
+        uint16_t idx;
+        uint8_t v1, p1, v2, p2, v3, p3, b1, b2, b3;
 
-        if (strcmp_P(tag, PSTR("S")) == 0) {
-            uint16_t slot, mv, mb, pol, fv, fr, fa;
-            if (!parseUint(strtok(nullptr, " "), &slot) || slot >= SWITCH_CAP ||
-                !parseHex(strtok(nullptr, " "), &mv) ||
-                !parseHex(strtok(nullptr, " "), &mb) ||
-                !parseHex(strtok(nullptr, " "), &pol) ||
-                !parseHex(strtok(nullptr, " "), &fv) ||
-                !parseHex(strtok(nullptr, " "), &fr) ||
-                !parseHex(strtok(nullptr, " "), &fa)) {
-                Serial.println(F("ERR parse")); okAll = false; break;
+        if (!tag) {
+        }
+        else if (strcmp_P(tag, PSTR("S")) == 0) {
+            parsed = parseUint(strtok(nullptr, " "), &idx) && idx < SWITCH_CAP &&
+                     parsePinRef(strtok(nullptr, " "), &v1, &p1) &&
+                     parseByte(strtok(nullptr, " "), &b1) && (b1 <= 15 || b1 == 0xFF) &&
+                     parseByte(strtok(nullptr, " "), &b2) &&
+                     parsePinRef(strtok(nullptr, " "), &v2, &p2) &&
+                     parsePinRef(strtok(nullptr, " "), &v3, &p3);
+            if (parsed) {
+                put_pin(REGION_SLOT_MVADDR + idx, REGION_SLOT_MPIN + idx, v1, p1);
+                EEPROM.update(REGION_SLOT_MPIN2 + idx, b1);
+                EEPROM.update(REGION_SLOT_POL + idx, b2);
+                put_pin(REGION_SLOT_RVADDR + idx, REGION_SLOT_RPIN + idx, v2, p2);
+                put_pin(REGION_SLOT_AVADDR + idx, REGION_SLOT_APIN + idx, v3, p3);
             }
-            EEPROM.update(REGION_SLOT_MVADDR  + slot, (uint8_t)mv);
-            EEPROM.update(REGION_SLOT_MBIT    + slot, (uint8_t)mb);
-            EEPROM.update(REGION_SLOT_POL     + slot, (uint8_t)pol);
-            EEPROM.update(REGION_SLOT_FVADDR  + slot, (uint8_t)fv);
-            EEPROM.update(REGION_SLOT_FBRETT  + slot, (uint8_t)fr);
-            EEPROM.update(REGION_SLOT_FBAVVIK + slot, (uint8_t)fa);
-            Serial.println(F("OK"));
         }
         else if (strcmp_P(tag, PSTR("P")) == 0) {
-            // P <slot> <vaddr> <port> <bitPri> <bitSec> <kind> <targetSlot> <pol>
-            uint16_t slot, va, bp, bs, kind, ts, pol; uint8_t isB;
-            if (!parseUint(strtok(nullptr, " "), &slot) || slot >= SVBSW_CAP ||
-                !parseHex(strtok(nullptr, " "), &va) ||
-                !parsePort(strtok(nullptr, " "), &isB) ||
-                !parseHex(strtok(nullptr, " "), &bp) ||
-                !parseHex(strtok(nullptr, " "), &bs) ||
-                !parseHex(strtok(nullptr, " "), &kind) ||
-                !parseHex(strtok(nullptr, " "), &ts) ||
-                !parseHex(strtok(nullptr, " "), &pol)) {
-                Serial.println(F("ERR parse")); okAll = false; break;
+            parsed = parseUint(strtok(nullptr, " "), &idx) && idx < SVBSW_CAP &&
+                     parseByte(strtok(nullptr, " "), &b1) &&
+                     parseByte(strtok(nullptr, " "), &b2) &&
+                     parseByte(strtok(nullptr, " "), &b3) &&
+                     parsePinRef(strtok(nullptr, " "), &v1, &p1) &&
+                     parsePinRef(strtok(nullptr, " "), &v2, &p2);
+            if (parsed) {
+                EEPROM.update(REGION_SVBSW_KIND    + idx, b1);
+                EEPROM.update(REGION_SVBSW_TGTSLOT + idx, b2);
+                EEPROM.update(REGION_SVBSW_POL     + idx, b3);
+                put_pin(REGION_SVBSW_PRI_V + idx, REGION_SVBSW_PRI_P + idx, v1, p1);
+                put_pin(REGION_SVBSW_SEC_V + idx, REGION_SVBSW_SEC_P + idx, v2, p2);
             }
-            EEPROM.update(REGION_SVBSW_VADDR   + slot, (uint8_t)va);
-            EEPROM.update(REGION_SVBSW_PORT    + slot, isB);
-            EEPROM.update(REGION_SVBSW_BITPRI  + slot, (uint8_t)bp);
-            EEPROM.update(REGION_SVBSW_BITSEC  + slot, (uint8_t)bs);
-            EEPROM.update(REGION_SVBSW_KIND    + slot, (uint8_t)kind);
-            EEPROM.update(REGION_SVBSW_TGTSLOT + slot, (uint8_t)ts);
-            EEPROM.update(REGION_SVBSW_POL     + slot, (uint8_t)pol);
-            Serial.println(F("OK"));
         }
         else if (strcmp_P(tag, PSTR("Z")) == 0) {
-            // Clear the whole panel LED table -- sent before a full set of Q
-            // lines, so LEDs dropped from SystemConfig.json don't linger.
             for (uint8_t i = 0; i < PLED_CAP; i++) EEPROM.update(REGION_PLED_VADDR + i, 0xFF);
-            Serial.println(F("OK"));
+            parsed = true;
         }
         else if (strcmp_P(tag, PSTR("Q")) == 0) {
-            // Q <idx> <vaddr> <port> <bit> <targetSlot> <role>
-            uint16_t idx, va, bit, ts, role; uint8_t isB;
-            if (!parseUint(strtok(nullptr, " "), &idx) || idx >= PLED_CAP ||
-                !parseHex(strtok(nullptr, " "), &va) ||
-                !parsePort(strtok(nullptr, " "), &isB) ||
-                !parseHex(strtok(nullptr, " "), &bit) || bit > 7 ||
-                !parseHex(strtok(nullptr, " "), &ts) ||
-                !parseHex(strtok(nullptr, " "), &role)) {
-                Serial.println(F("ERR parse")); okAll = false; break;
+            parsed = parseUint(strtok(nullptr, " "), &idx) && idx < PLED_CAP &&
+                     parsePinRef(strtok(nullptr, " "), &v1, &p1) &&
+                     parseByte(strtok(nullptr, " "), &b1) &&
+                     parseByte(strtok(nullptr, " "), &b2);
+            if (parsed) {
+                put_pin(REGION_PLED_VADDR + idx, REGION_PLED_PIN + idx, v1, p1);
+                EEPROM.update(REGION_PLED_TARGET + idx, b1);
+                EEPROM.update(REGION_PLED_ROLE   + idx, b2);
             }
-            EEPROM.update(REGION_PLED_VADDR   + idx, (uint8_t)va);
-            EEPROM.update(REGION_PLED_PORTBIT + idx, (uint8_t)(bit | (isB << 3)));
-            EEPROM.update(REGION_PLED_TARGET  + idx, (uint8_t)ts);
-            EEPROM.update(REGION_PLED_ROLE    + idx, (uint8_t)role);
-            Serial.println(F("OK"));
         }
         else if (strcmp_P(tag, PSTR("D")) == 0) {
-            uint16_t mv, pb, cw;
-            if (!parseHex(strtok(nullptr, " "), &mv) ||
-                !parseHex(strtok(nullptr, " "), &pb) ||
-                !parseHex(strtok(nullptr, " "), &cw)) {
-                Serial.println(F("ERR parse")); okAll = false; break;
+            parsed = parsePinRef(strtok(nullptr, " "), &v1, &p1) &&
+                     parsePinRef(strtok(nullptr, " "), &v2, &p2) &&
+                     parseByte(strtok(nullptr, " "), &b1);
+            if (parsed) {
+                put_pin(ADDR_DREI_A_VADDR, ADDR_DREI_A_PIN, v1, p1);
+                put_pin(ADDR_DREI_B_VADDR, ADDR_DREI_B_PIN, v2, p2);
+                EEPROM.update(ADDR_DREI_CWPOL, b1);
             }
-            EEPROM.update(ADDR_DREI_VADDR,   (uint8_t)mv);
-            EEPROM.update(ADDR_DREI_PINBASE, (uint8_t)pb);
-            EEPROM.update(ADDR_DREI_CWPOL,   (uint8_t)cw);
-            Serial.println(F("OK"));
         }
-        else if (strcmp_P(tag, PSTR("L")) == 0) {
-            uint16_t va, bit;
-            if (!parseHex(strtok(nullptr, " "), &va) ||
-                !parseHex(strtok(nullptr, " "), &bit)) {
-                Serial.println(F("ERR parse")); okAll = false; break;
-            }
-            uint8_t slot;
-            if (!board_find_slot((uint8_t)va, &slot)) {
-                Serial.println(F("ERR board not in hardware table -- upload hardware.json first"));
-                okAll = false; break;
-            }
-            EEPROM.update(REGION_LED_BIT + slot, (uint8_t)bit);
-            Serial.println(F("OK"));
+        else if (strcmp_P(tag, PSTR("L")) == 0 || strcmp_P(tag, PSTR("V")) == 0) {
+            bool isLed = tag[0] == 'L';
+            parsed = parseUint(strtok(nullptr, " "), &idx) && idx < DEV_CAP &&
+                     parsePinRef(strtok(nullptr, " "), &v1, &p1);
+            if (parsed) put_pin((isLed ? REGION_LED_VADDR : REGION_INV_VADDR) + idx, (isLed ? REGION_LED_PIN : REGION_INV_PIN) + idx, v1, p1);
         }
         else if (strcmp_P(tag, PSTR("G")) == 0) {
-            uint16_t va, red, g1, g2;
-            if (!parseHex(strtok(nullptr, " "), &va) ||
-                !parseHex(strtok(nullptr, " "), &red) ||
-                !parseHex(strtok(nullptr, " "), &g1) ||
-                !parseHex(strtok(nullptr, " "), &g2)) {
-                Serial.println(F("ERR parse")); okAll = false; break;
+            parsed = parseUint(strtok(nullptr, " "), &idx) && idx < DEV_CAP &&
+                     parsePinRef(strtok(nullptr, " "), &v1, &p1) &&
+                     parsePinRef(strtok(nullptr, " "), &v2, &p2) &&
+                     parsePinRef(strtok(nullptr, " "), &v3, &p3);
+            if (parsed) {
+                put_pin(REGION_SIG_R_VADDR + idx,  REGION_SIG_R_PIN + idx,  v1, p1);
+                put_pin(REGION_SIG_G1_VADDR + idx, REGION_SIG_G1_PIN + idx, v2, p2);
+                put_pin(REGION_SIG_G2_VADDR + idx, REGION_SIG_G2_PIN + idx, v3, p3);
             }
-            uint8_t slot;
-            if (!board_find_slot((uint8_t)va, &slot)) {
-                Serial.println(F("ERR board not in hardware table -- upload hardware.json first"));
-                okAll = false; break;
-            }
-            EEPROM.update(REGION_SIGNAL_RED    + slot, (uint8_t)red);
-            EEPROM.update(REGION_SIGNAL_GREEN1 + slot, (uint8_t)g1);
-            EEPROM.update(REGION_SIGNAL_GREEN2 + slot, (uint8_t)g2);
-            Serial.println(F("OK"));
-        }
-        else if (strcmp_P(tag, PSTR("V")) == 0) {
-            uint16_t va, bit; uint8_t isB;
-            if (!parseHex(strtok(nullptr, " "), &va) ||
-                !parsePort(strtok(nullptr, " "), &isB) ||
-                !parseUint(strtok(nullptr, " "), &bit) || bit > 7) {
-                Serial.println(F("ERR parse")); okAll = false; break;
-            }
-            uint8_t slot;
-            if (!board_find_slot((uint8_t)va, &slot)) {
-                Serial.println(F("ERR board not in hardware table -- upload hardware.json first"));
-                okAll = false; break;
-            }
-            EEPROM.update(REGION_INVENA_PORT + slot, isB);
-            EEPROM.update(REGION_INVENA_BIT  + slot, (uint8_t)bit);
-            Serial.println(F("OK"));
         }
         else if (strcmp_P(tag, PSTR("T")) == 0) {
-            uint16_t va, bit, activeHigh;
-            if (!parseHex(strtok(nullptr, " "), &va) ||
-                !parseUint(strtok(nullptr, " "), &bit) || bit > 7 ||
-                !parseHex(strtok(nullptr, " "), &activeHigh)) {
-                Serial.println(F("ERR parse")); okAll = false; break;
+            parsed = parseUint(strtok(nullptr, " "), &idx) && idx < DEV_CAP &&
+                     parsePinRef(strtok(nullptr, " "), &v1, &p1) &&
+                     parseByte(strtok(nullptr, " "), &b1) && b1 <= 1;
+            if (parsed) {
+                put_pin(REGION_TRK_VADDR + idx, REGION_TRK_PIN + idx, v1, p1);
+                EEPROM.update(REGION_TRK_ACTIVEHI + idx, b1);
             }
-            uint8_t slot;
-            if (!board_find_slot((uint8_t)va, &slot)) {
-                Serial.println(F("ERR board not in hardware table -- upload hardware.json first"));
-                okAll = false; break;
-            }
-            EEPROM.update(REGION_TRACK_BIT      + slot, (uint8_t)bit);
-            EEPROM.update(REGION_TRACK_ACTIVEHI + slot, (uint8_t)activeHigh);
-            Serial.println(F("OK"));
         }
-        else {
-            Serial.println(F("ERR unknown tag"));
-            okAll = false; break;
-        }
+        if (parsed) Serial.println(F("OK"));
+        else { Serial.println(F("ERR parse")); okAll = false; }
     }
     if (okAll) Serial.println(F("STORED"));
 }
 
+static void printPin(uint8_t vaddr, uint8_t pin) {
+    char buf[6];
+    snprintf(buf, sizeof(buf), " %02X%02X", vaddr, pin);
+    Serial.print(buf);
+}
+
+static void printByte(uint8_t b) {
+    char buf[4];
+    snprintf(buf, sizeof(buf), " %02X", b);
+    Serial.print(buf);
+}
+
+// Raw values, unchecked, so the config tool's Verify EEPROM sees bad ones too.
 static void cmdSCD() {
-    for (uint8_t slot = 0; slot < SWITCH_CAP; slot++) {
-        uint8_t mv = EEPROM.read(REGION_SLOT_MVADDR + slot);
-        if (mv == 0xFF) continue;
-        char buf[40];
-        snprintf(buf, sizeof(buf), "S %d %02X %02X %02X %02X %02X %02X",
-            slot, mv,
-            EEPROM.read(REGION_SLOT_MBIT    + slot),
-            EEPROM.read(REGION_SLOT_POL     + slot),
-            EEPROM.read(REGION_SLOT_FVADDR  + slot),
-            EEPROM.read(REGION_SLOT_FBRETT  + slot),
-            EEPROM.read(REGION_SLOT_FBAVVIK + slot));
-        Serial.println(buf);
+    if (!layout_guard()) { Serial.println(F("END")); return; }
+    for (uint8_t i = 0; i < SWITCH_CAP; i++) {
+        if (EEPROM.read(REGION_SLOT_MVADDR + i) == 0xFF) continue;
+        Serial.print(F("S ")); Serial.print(i);
+        printPin(EEPROM.read(REGION_SLOT_MVADDR + i), EEPROM.read(REGION_SLOT_MPIN + i));
+        printByte(EEPROM.read(REGION_SLOT_MPIN2 + i));
+        printByte(EEPROM.read(REGION_SLOT_POL + i));
+        printPin(EEPROM.read(REGION_SLOT_RVADDR + i), EEPROM.read(REGION_SLOT_RPIN + i));
+        printPin(EEPROM.read(REGION_SLOT_AVADDR + i), EEPROM.read(REGION_SLOT_APIN + i));
+        Serial.println();
     }
-    for (uint8_t slot = 0; slot < SVBSW_CAP; slot++) {
-        uint8_t va = EEPROM.read(REGION_SVBSW_VADDR + slot);
-        if (va == 0xFF) continue;
-        char buf[40];
-        snprintf(buf, sizeof(buf), "P %d %02X %c %02X %02X %02X %02X %02X",
-            slot, va,
-            EEPROM.read(REGION_SVBSW_PORT + slot) ? 'B' : 'A',
-            EEPROM.read(REGION_SVBSW_BITPRI  + slot),
-            EEPROM.read(REGION_SVBSW_BITSEC  + slot),
-            EEPROM.read(REGION_SVBSW_KIND    + slot),
-            EEPROM.read(REGION_SVBSW_TGTSLOT + slot),
-            EEPROM.read(REGION_SVBSW_POL     + slot));
-        Serial.println(buf);
+    for (uint8_t i = 0; i < SVBSW_CAP; i++) {
+        if (EEPROM.read(REGION_SVBSW_KIND + i) == 0xFF) continue;
+        Serial.print(F("P ")); Serial.print(i);
+        printByte(EEPROM.read(REGION_SVBSW_KIND + i));
+        printByte(EEPROM.read(REGION_SVBSW_TGTSLOT + i));
+        printByte(EEPROM.read(REGION_SVBSW_POL + i));
+        printPin(EEPROM.read(REGION_SVBSW_PRI_V + i), EEPROM.read(REGION_SVBSW_PRI_P + i));
+        printPin(EEPROM.read(REGION_SVBSW_SEC_V + i), EEPROM.read(REGION_SVBSW_SEC_P + i));
+        Serial.println();
     }
     for (uint8_t i = 0; i < PLED_CAP; i++) {
-        uint8_t va = EEPROM.read(REGION_PLED_VADDR + i);
-        if (va == 0xFF) continue;
-        uint8_t pb = EEPROM.read(REGION_PLED_PORTBIT + i);
-        char buf[32];
-        snprintf(buf, sizeof(buf), "Q %d %02X %c %02X %02X %02X",
-            i, va, (pb & 0x08) ? 'B' : 'A', pb & 0x07,
-            EEPROM.read(REGION_PLED_TARGET + i),
-            EEPROM.read(REGION_PLED_ROLE   + i));
-        Serial.println(buf);
+        if (EEPROM.read(REGION_PLED_VADDR + i) == 0xFF) continue;
+        Serial.print(F("Q ")); Serial.print(i);
+        printPin(EEPROM.read(REGION_PLED_VADDR + i), EEPROM.read(REGION_PLED_PIN + i));
+        printByte(EEPROM.read(REGION_PLED_TARGET + i));
+        printByte(EEPROM.read(REGION_PLED_ROLE + i));
+        Serial.println();
     }
-    uint8_t dv = EEPROM.read(ADDR_DREI_VADDR);
-    if (dv != 0xFF) {
-        char buf[24];
-        snprintf(buf, sizeof(buf), "D %02X %02X %02X",
-            dv, EEPROM.read(ADDR_DREI_PINBASE), EEPROM.read(ADDR_DREI_CWPOL));
-        Serial.println(buf);
+    if (EEPROM.read(ADDR_DREI_A_VADDR) != 0xFF) {
+        Serial.print('D');
+        printPin(EEPROM.read(ADDR_DREI_A_VADDR), EEPROM.read(ADDR_DREI_A_PIN));
+        printPin(EEPROM.read(ADDR_DREI_B_VADDR), EEPROM.read(ADDR_DREI_B_PIN));
+        printByte(EEPROM.read(ADDR_DREI_CWPOL));
+        Serial.println();
     }
-    for (uint8_t slot = 0; slot < BOARD_CAP; slot++) {
-        uint8_t bv = EEPROM.read(REGION_BOARD_VADDR + slot);
-        uint8_t lb = EEPROM.read(REGION_LED_BIT + slot);
-        if (bv == 0xFF || lb == 0xFF) continue;
-        char buf[16];
-        snprintf(buf, sizeof(buf), "L %02X %02X", bv, lb);
-        Serial.println(buf);
-    }
-    for (uint8_t slot = 0; slot < BOARD_CAP; slot++) {
-        uint8_t bv = EEPROM.read(REGION_BOARD_VADDR + slot);
-        uint8_t red = EEPROM.read(REGION_SIGNAL_RED + slot);
-        if (bv == 0xFF || red == 0xFF) continue;
-        char buf[24];
-        snprintf(buf, sizeof(buf), "G %02X %02X %02X %02X",
-            bv, red, EEPROM.read(REGION_SIGNAL_GREEN1 + slot), EEPROM.read(REGION_SIGNAL_GREEN2 + slot));
-        Serial.println(buf);
-    }
-    for (uint8_t slot = 0; slot < BOARD_CAP; slot++) {
-        uint8_t bv = EEPROM.read(REGION_BOARD_VADDR + slot);
-        uint8_t invPort = EEPROM.read(REGION_INVENA_PORT + slot);
-        if (bv == 0xFF || invPort == 0xFF) continue;
-        char buf[24];
-        snprintf(buf, sizeof(buf), "V %02X %c %02X",
-            bv, invPort ? 'B' : 'A', EEPROM.read(REGION_INVENA_BIT + slot));
-        Serial.println(buf);
-    }
-    for (uint8_t slot = 0; slot < BOARD_CAP; slot++) {
-        uint8_t bv = EEPROM.read(REGION_BOARD_VADDR + slot);
-        uint8_t trackBit = EEPROM.read(REGION_TRACK_BIT + slot);
-        if (bv == 0xFF || trackBit == 0xFF) continue;
-        char buf[24];
-        snprintf(buf, sizeof(buf), "T %02X %02X %02X",
-            bv, trackBit, EEPROM.read(REGION_TRACK_ACTIVEHI + slot));
-        Serial.println(buf);
+    for (uint8_t i = 0; i < DEV_CAP; i++) {
+        if (EEPROM.read(REGION_LED_VADDR + i) != 0xFF) {
+            Serial.print(F("L ")); Serial.print(i);
+            printPin(EEPROM.read(REGION_LED_VADDR + i), EEPROM.read(REGION_LED_PIN + i));
+            Serial.println();
+        }
+        if (EEPROM.read(REGION_SIG_R_VADDR + i) != 0xFF) {
+            Serial.print(F("G ")); Serial.print(i);
+            printPin(EEPROM.read(REGION_SIG_R_VADDR + i),  EEPROM.read(REGION_SIG_R_PIN + i));
+            printPin(EEPROM.read(REGION_SIG_G1_VADDR + i), EEPROM.read(REGION_SIG_G1_PIN + i));
+            printPin(EEPROM.read(REGION_SIG_G2_VADDR + i), EEPROM.read(REGION_SIG_G2_PIN + i));
+            Serial.println();
+        }
+        if (EEPROM.read(REGION_INV_VADDR + i) != 0xFF) {
+            Serial.print(F("V ")); Serial.print(i);
+            printPin(EEPROM.read(REGION_INV_VADDR + i), EEPROM.read(REGION_INV_PIN + i));
+            Serial.println();
+        }
+        if (EEPROM.read(REGION_TRK_VADDR + i) != 0xFF) {
+            Serial.print(F("T ")); Serial.print(i);
+            printPin(EEPROM.read(REGION_TRK_VADDR + i), EEPROM.read(REGION_TRK_PIN + i));
+            printByte(EEPROM.read(REGION_TRK_ACTIVEHI + i));
+            Serial.println();
+        }
     }
     Serial.println(F("END"));
 }
@@ -1262,8 +1305,9 @@ static void dispatch(char* line) {
     else if (strcmp_P(cmd, PSTR("MR"))    == 0) cmdMR();
     else if (strcmp_P(cmd, PSTR("MRR"))   == 0) cmdMRR();
     else if (strcmp_P(cmd, PSTR("I2CD"))  == 0) cmdI2CD();
-    else if (strcmp_P(cmd, PSTR("MPOLL")) == 0) cmdMPOLL();
     else if (strcmp_P(cmd, PSTR("MBIT"))  == 0) cmdMBIT();
+    else if (strcmp_P(cmd, PSTR("PR"))    == 0) cmdPR();
+    else if (strcmp_P(cmd, PSTR("PW"))    == 0) cmdPW();
     else if (strcmp_P(cmd, PSTR("HWU"))   == 0) cmdHWU();
     else if (strcmp_P(cmd, PSTR("HWD"))   == 0) cmdHWD();
     else if (strcmp_P(cmd, PSTR("SW"))    == 0) cmdSW();
@@ -1288,6 +1332,7 @@ void setup() {
     Serial.setTimeout(5000);
 
     g_prodMode = EEPROM.read(ADDR_MODE) == MODE_PROD;
+    g_layoutOk = stored_layout() == LAYOUT_VERSION;
     if (g_prodMode) {
         Wire.begin();
         // Bound every TWI wait: without this the AVR Wire lib spins forever on
@@ -1298,8 +1343,10 @@ void setup() {
         // reports as "not OK" and apply_board_hw() already tolerates --
         // bring-up just skips the missing board.
         Wire.setWireTimeout(3000 /* us */, true /* reset TWI HW on timeout */);
-        apply_all_board_hw(); // data-driven bring-up; a no-op until hardware.json is uploaded once
-        rt_start();           // panel controls the layout from here on, PC or not
+        if (g_layoutOk) {
+            apply_all_board_hw(); // data-driven bring-up; a no-op until hardware.json is uploaded once
+            rt_start();           // panel controls the layout from here on, PC or not
+        }
     } else {
         // Test mode (default): TWI peripheral is never touched -- mcp_*_reg()
         // refuses on g_prodMode alone, before ever reaching Wire. Set SDA/SCL
@@ -1310,9 +1357,15 @@ void setup() {
         pinMode(A5, INPUT_PULLUP);
     }
 
-    status(F("LysKontroll Firmware Phase 1"));
+    status(F("LysKontroll Firmware -- EEPROM layout v2"));
+    if (!g_layoutOk) {
+        char buf[48];
+        snprintf(buf, sizeof(buf), "!EEPROM layout %04X, firmware expects %04X", stored_layout(), LAYOUT_VERSION);
+        Serial.println(buf);
+        status(F("EEPROM not used until the config tool erases (EC) or converts it."));
+    }
     status(g_prodMode ? F("Mode: PROD (I2C active)") : F("Mode: TEST (I2C off -- SETMODE P, then RST, to enable)"));
-    status(F("Commands: PING SI ER EW EC MDIR MPU MW MR MRR I2CD SETMODE MPOLL MBIT HWU HWD SW SR SCU SCD RT RST"));
+    status(F("Commands: PING SI ER EW EC MDIR MPU MW MR MRR I2CD SETMODE MBIT PR PW HWU HWD SW SR SCU SCD RT RST"));
 }
 
 // Collects serial bytes without waiting and dispatches each complete line,

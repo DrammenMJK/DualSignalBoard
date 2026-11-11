@@ -1,15 +1,15 @@
 namespace DrammenMJKConfig;
 
-// Live verification view of the configured panel LED table (Config -> 4,
+// Live verification view of the configured panel LED table (Config -> 3 -> 1,
 // Panel LED scan's result): sorted by pens number (not scan order, which is
 // just whatever order the output pins happened to be probed in) and grouped
-// under the SCB each pens belongs to, with signal-lamp indicators last. Lets
+// under the board each pens belongs to, with signal-lamp indicators last. Lets
 // you sanity-check a batch of newly-scanned LEDs -- right board, right pens,
 // does it actually light -- without re-running the scan. Complements
 // PanelBenchSession (raw pins, no labels, no pens grouping) and
 // PanelEditSession (labels, but only a static list, no live on/off).
-// Reassigning what a LED means is still Config -> 6, not duplicated here.
-sealed class PanelLedVerifySession(IArduinoDevice arduino, PanelScanSession scan)
+// Reassigning what a LED means is still Config -> 3 -> E, not duplicated here.
+sealed class PanelLedVerifySession(PinIo io, PanelScanSession scan)
 {
     internal sealed record Row(int Number, string GroupLabel, string BoardName, PanelLedEntry Led);
 
@@ -20,7 +20,7 @@ sealed class PanelLedVerifySession(IArduinoDevice arduino, PanelScanSession scan
         if (scan.ReadPanel() is not { } panel) return;
         if (panel.PanelLeds.Count == 0)
         {
-            Console.WriteLine("  No panel LEDs configured -- run Config -> 4 (Panel LED scan) first.");
+            Console.WriteLine("  No panel LEDs configured -- run Config -> 3 -> 1 (Panel LED scan) first.");
             Console.WriteLine();
             return;
         }
@@ -35,7 +35,7 @@ sealed class PanelLedVerifySession(IArduinoDevice arduino, PanelScanSession scan
                 ('F', "All off",                   () => SetAll(rows, lit: false)),
                 ('N', "Toggle LEDs by number (no Enter, Esc = stop)", () => ToggleLoop(rows)),
             ],
-            quitOption: ('Q', "Back (Config -> 6 to reassign/remove a LED)")
+            quitOption: ('Q', "Back (Config -> 3 -> E to reassign/remove a LED)")
         ).Run();
     }
 
@@ -57,9 +57,7 @@ sealed class PanelLedVerifySession(IArduinoDevice arduino, PanelScanSession scan
 
     static List<Row> Rows(IReadOnlyList<PanelLedEntry> leds)
     {
-        var boardOf = BoardConfig.Svb.Scbs
-            .SelectMany(s => s.Switches.Select(w => (w.Label, s.Name)))
-            .ToDictionary(x => x.Label, x => x.Name);
+        var boardOf = BoardConfig.AllSwitchSlots().ToDictionary(s => s.Switch.Label, s => s.Board.Name);
 
         return leds
             .OrderBy(l => PensKey(l.Target ?? ""))
@@ -83,8 +81,7 @@ sealed class PanelLedVerifySession(IArduinoDevice arduino, PanelScanSession scan
             r.GroupLabel,
             r.BoardName,
             r.Led.Role ?? "?",
-            r.Led.VAddr != null && r.Led.Port != null && r.Led.Bit != null
-                ? $"{r.Led.VAddr} {r.Led.Port}{r.Led.Bit}" : "?",
+            r.Led.Pin?.ToString() ?? "?",
             Level(r.Led),
         }).ToList();
 
@@ -97,26 +94,19 @@ sealed class PanelLedVerifySession(IArduinoDevice arduino, PanelScanSession scan
         Console.WriteLine();
     }
 
-    // Live GPIO read, decoded through the same active-low convention
-    // McpSetBit writes with (PanelScanSession.LedLevel) -- "ON" means lit,
-    // not "pin high".
-    string Level(PanelLedEntry led)
-    {
-        if (led.VAddr == null || led.Port == null || led.Bit == null) return "?";
-        int gpio = arduino.McpReadPort(Convert.ToByte(led.VAddr, 16), led.Port[0]);
-        if (gpio < 0) return "no response";
-        bool lit = ((gpio >> led.Bit.Value) & 1) == 0; // active-low
-        return lit ? "ON" : "off";
-    }
+    // Live pin read, decoded through the active-low convention
+    // (PanelScanSession.LedLevel) -- "ON" means lit, not "pin high".
+    string Level(PanelLedEntry led) =>
+        led.Pin is not { } pin ? "?" :
+        io.Read(pin) is not bool high ? "no response" :
+        high == PanelScanSession.LedLevel(lit: true) ? "ON" : "off";
 
     void SetAll(List<Row> rows, bool lit)
     {
         int ok = 0;
         foreach (var r in rows)
         {
-            if (r.Led.VAddr == null || r.Led.Port == null || r.Led.Bit == null) continue;
-            if (arduino.McpSetBit(Convert.ToByte(r.Led.VAddr, 16), r.Led.Port[0], r.Led.Bit.Value, PanelScanSession.LedLevel(lit)))
-                ok++;
+            if (r.Led.Pin is { } pin && io.Write((pin, PanelScanSession.LedLevel(lit)))) ok++;
         }
         Console.WriteLine($"  {ok}/{rows.Count} LED(s) set {(lit ? "on" : "off")}.");
     }
@@ -147,15 +137,11 @@ sealed class PanelLedVerifySession(IArduinoDevice arduino, PanelScanSession scan
             }
 
             var led = rows[n - 1].Led;
-            if (led.VAddr == null || led.Port == null || led.Bit == null) { Console.WriteLine("  Incomplete entry."); return; }
+            if (led.Pin is not { } pin) { Console.WriteLine("  Incomplete entry."); return; }
+            if (io.Read(pin) is not bool high) { Console.WriteLine("  No response from the board."); return; }
 
-            byte vaddr = Convert.ToByte(led.VAddr, 16);
-            char port = led.Port[0];
-            int gpio = arduino.McpReadPort(vaddr, port);
-            if (gpio < 0) { Console.WriteLine("  No response from the board."); return; }
-
-            bool currentlyLit = ((gpio >> led.Bit.Value) & 1) == 0;
-            bool ok = arduino.McpSetBit(vaddr, port, led.Bit.Value, PanelScanSession.LedLevel(lit: !currentlyLit));
+            bool currentlyLit = high == PanelScanSession.LedLevel(lit: true);
+            bool ok = io.Write((pin, PanelScanSession.LedLevel(lit: !currentlyLit)));
             Console.WriteLine(ok
                 ? $"  #{n} ({rows[n - 1].GroupLabel} {led.Role}) -> {(!currentlyLit ? "ON" : "off")}."
                 : "  I2C error -- no response.");

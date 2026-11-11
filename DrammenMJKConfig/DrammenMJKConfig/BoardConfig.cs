@@ -4,65 +4,31 @@ using System.Text.Json.Serialization;
 namespace DrammenMJKConfig;
 
 // ---------------------------------------------------------------------------
-// boards.json DTOs. Declares the site's board topology (name, category,
-// production bus, chip real addresses, switches, dreieskive/status-LED
-// presence) as data instead of hardcoding it -- see PLAN_Phase3.md, "Site
-// scale: 9 boards, moving BoardConfig.cs to JSON".
+// boards.json DTOs. Each board lists its chips and the devices it holds, with
+// pins named as on the schematic: "A0".."B7" on the board's first chip, or
+// "0x21:B3" for another of its chips (real I2C address). Any device can sit on
+// any pin (PLAN_Phase3.md, section 3).
 // ---------------------------------------------------------------------------
-
-sealed class DreieskiveDeclaration
-{
-    [JsonPropertyName("base")] public int Base { get; set; }
-    [JsonPropertyName("upper")] public int Upper { get; set; }
-}
-
-// Some one-bit-drive boards need an external inverter actively enabled after
-// bring-up (see PLAN_Phase3.md, "Motor drive"). A fully-known hardware fact
-// once wired, not something needing interactive discovery, so -- unlike
-// signal lamp bits or track detection polarity -- it's declared here and
-// pushed automatically during MotorScan's declare-facts step, same as
-// dreieskive/statusLedBit.
-sealed class InverterEnableDeclaration
-{
-    [JsonPropertyName("port")] public string Port { get; set; } = "A";
-    [JsonPropertyName("bit")] public int Bit { get; set; }
-}
-
-// One physical board. Category is SCB (drives switch motors), SVB (reads
-// operator panel switches only), or Combined (both, on the same vaddr --
-// declared as separate SCB- and SVB-shaped entries sharing chips, per the
-// site owner). Only SCB/Combined are consumed into BoardScb today; SVB-only
-// boards only feed PanelBoards; they have no functional
-// scan/command support yet.
 sealed class BoardDeclaration
 {
     [JsonPropertyName("name")] public string Name { get; set; } = "";
-    [JsonPropertyName("category")] public string Category { get; set; } = "SCB";
     [JsonPropertyName("bus")] public int Bus { get; set; } // production bus -- ignored when addressMode=test
     [JsonPropertyName("chips")] public List<string> Chips { get; set; } = new(); // real I2C addresses, e.g. "0x20"
-    // Motor bit per switch, in the SAME order as `switches`. Most boards'
-    // motor bits are consecutive from a start (motorBitFirst is enough), but
-    // that's not universal -- Fossli Venstre's motors and signal lamps are
-    // interleaved on Port B (motors on 1,3,5; signals on 0,2,4), so a single
-    // "first" value can't represent it. If `motorBits` is given it's used
-    // directly (must be the same length as `switches`); otherwise falls back
-    // to motorBitFirst + index.
-    [JsonPropertyName("motorBitFirst")] public int? MotorBitFirst { get; set; }
-    [JsonPropertyName("motorBits")] public List<int>? MotorBits { get; set; }
-    [JsonPropertyName("switches")] public List<string> Switches { get; set; } = new();
-    [JsonPropertyName("dreieskive")] public DreieskiveDeclaration? Dreieskive { get; set; }
-    [JsonPropertyName("statusLedBit")] public int? StatusLedBit { get; set; } // Port B assumed -- no board needs Port A yet
-    [JsonPropertyName("inverterEnable")] public InverterEnableDeclaration? InverterEnable { get; set; }
-    // Fixed hardware fact (which 3 Port B bits the signal lamps are wired
-    // to, in any order -- unlike which lamp is which color, this doesn't
-    // need observation, so it's declared rather than asked for by Signal
-    // Scan each time). Always explicit, not a "first" convenience -- Fossli
-    // Venstre's signal bits (0,2,4) aren't consecutive either.
-    [JsonPropertyName("signalBits")] public List<int>? SignalBits { get; set; }
-    // Fixed hardware fact: which Port A bit the track detector is wired to.
-    // Only its polarity needs observing, so Track Detection scan uses this
-    // instead of asking (it still asks when this isn't declared).
-    [JsonPropertyName("trackDetectBit")] public int? TrackDetectBit { get; set; }
+    [JsonPropertyName("switches")] public List<string> Switches { get; set; } = new(); // pens labels
+    // Motor pin(s) per switch, same order as `switches`: "B1" or "A0+A1"
+    // (two-pin drive). Left out while the wiring isn't known yet.
+    [JsonPropertyName("motors")] public List<string>? Motors { get; set; }
+    [JsonPropertyName("dreieskive")] public List<string>? Dreieskive { get; set; } // its 2 motor pins
+    [JsonPropertyName("statusLed")] public string? StatusLed { get; set; }
+    [JsonPropertyName("signal")] public List<string>? Signal { get; set; } // 3 lamp pins, any order (Signal Scan finds the colors)
+    [JsonPropertyName("inverterEnable")] public string? InverterEnable { get; set; }
+    [JsonPropertyName("trackDetect")] public string? TrackDetect { get; set; }
+    // Has panel switches/LEDs, found by the panel scans.
+    [JsonPropertyName("panel")] public bool Panel { get; set; }
+
+    // Catches keys from the old schema (category, motorBits, ...) instead of
+    // silently ignoring them.
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Unknown { get; set; }
 }
 
 sealed class SvbDeclaration
@@ -74,62 +40,49 @@ sealed class SvbDeclaration
 sealed class BoardsFile
 {
     [JsonPropertyName("_todo")] public List<string> Todo { get; set; } = new();
-    // "test": every chip resolves as bus 0 regardless of declared `bus` --
-    // matches bench reality (one board's chip(s) wired up at a time, no
-    // mux). Different boards sharing real addresses is expected and
-    // harmless in this mode, since they're never live simultaneously.
-    // "prod": declared `bus` is used for real -- needs the I2C mux built.
+    // "test": every chip resolves as bus 0 regardless of declared `bus`
+    // (bench, no mux). "prod": declared `bus` is used.
     [JsonPropertyName("addressMode")] public string AddressMode { get; set; } = "test";
     [JsonPropertyName("svb")] public SvbDeclaration Svb { get; set; } = new();
     [JsonPropertyName("boards")] public List<BoardDeclaration> Boards { get; set; } = new();
 }
 
 // ---------------------------------------------------------------------------
-// Domain model -- what the rest of the app (ConfigSession, CommandSession,
-// SystemConfigJson, ...) actually consumes. Resolved from BoardsFile by
-// Load()/ApplyBoardsFile(), not hand-built, except in tests.
+// Domain model, resolved from BoardsFile: every pin carries its vaddr.
 // ---------------------------------------------------------------------------
 
-sealed record BoardSwitch(string Label);
+// Motor null: wiring not declared yet.
+sealed record BoardSwitch(string Label, MotorPins? Motor);
 
-// One SCB (or the SCB half of a Combined board): which switches Motor Scan
-// expects to find on it, and its board-specific fixed facts (dreieskive
-// pins, status LED) declared (not scanned) at the start of a Motor Scan
-// session. Both are nullable -- most boards have neither.
-//
-// VirtualAddresses holds one resolved vaddr per chip (multi-chip boards list
-// more than one, e.g. Havna Motors). VirtualAddress is a single-chip
-// convenience shim -- MotorScan and the rest of the current functional code
-// haven't been generalized to multi-chip operation yet (see PLAN_Phase3.md,
-// "Multi-chip SCB support"), so they still only ever look at chip 0.
-sealed record BoardScb(
+// Index = position in boards.json; the firmware's per-board device tables
+// (status LED, signal, inverter enable, track detection) are keyed by it.
+sealed record Board(
     string Name,
-    IReadOnlyList<byte> VirtualAddresses,
-    int MotorBitFirst,
-    IReadOnlyList<int>? MotorBits,
+    int Index,
+    IReadOnlyList<byte> VAddrs,
     IReadOnlyList<BoardSwitch> Switches,
-    (int Base, int Upper)? DreieskivePins,
-    (char Port, int Bit)? StatusLedPin,
-    (char Port, int Bit)? InverterEnablePin,
-    IReadOnlyList<int>? SignalBits,
-    int? TrackDetectBit = null
-)
+    (Pin A, Pin B)? Dreieskive = null,
+    Pin? StatusLed = null,
+    IReadOnlyList<Pin>? Signal = null,
+    Pin? InverterEnable = null,
+    Pin? TrackDetect = null,
+    bool HasPanel = false)
 {
-    public byte VirtualAddress => VirtualAddresses[0];
+    public bool HasMotors => Switches.Any(s => s.Motor != null);
 
-    // The one place that knows how to turn "switch index" into "motor bit" --
-    // explicit MotorBits list if declared, else MotorBitFirst + index.
-    // Centralized so MotorScan's firing loop and AllSwitchSlots() can't
-    // silently diverge the way they did before this existed.
-    public int MotorBitFor(int switchIndex) => MotorBits != null ? MotorBits[switchIndex] : MotorBitFirst + switchIndex;
+    // Outputs the board's declared devices drive. The panel LED scan never
+    // lights these: one could be a motor pin.
+    public IEnumerable<Pin> DeclaredOutputs =>
+        Switches.SelectMany(s => s.Motor is { } m ? m.Levels(true).Select(l => l.Pin) : [])
+            .Concat(Dreieskive is { } d ? [d.A, d.B] : [])
+            .Concat(Signal ?? [])
+            .Concat(new[] { StatusLed, InverterEnable }.OfType<Pin>());
 }
-
-// An SVB owns a *list* of SCBs, not a single one -- Fossli alone has two
-// (Hoyre + Venstre), and the site has several more SVBs besides Fossli's.
-sealed record BoardSvb(string Name, int Number, IReadOnlyList<BoardScb> Scbs);
 
 static class BoardConfig
 {
+    const int DeviceTableSize = 16; // Firmware.ino DEV_CAP
+
     static readonly JsonSerializerOptions ReadOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -137,8 +90,10 @@ static class BoardConfig
         AllowTrailingCommas = true,
     };
 
-    public static BoardSvb Svb { get; private set; } =
-        new BoardSvb("(not loaded)", 0, Array.Empty<BoardScb>());
+    public static string SvbName { get; private set; } = "(not loaded)";
+    public static IReadOnlyList<Board> Boards { get; private set; } = [];
+    public static IEnumerable<Board> MotorBoards => Boards.Where(b => b.HasMotors);
+    public static IEnumerable<Board> PanelBoards => Boards.Where(b => b.HasPanel);
 
     public static void Load(string path)
     {
@@ -146,93 +101,88 @@ static class BoardConfig
         ApplyBoardsFile(file);
     }
 
-    // Split out from Load() so tests can build a BoardsFile in-memory
-    // instead of needing a real file on disk (same pattern as
-    // HardwareConfig.Flatten() taking an in-memory HardwareConfigFile).
+    // Split out from Load() so tests can build a BoardsFile in memory.
     public static void ApplyBoardsFile(BoardsFile file)
     {
-        foreach (var b in file.Boards) Validate(b);
         bool testMode = file.AddressMode != "prod";
+        if (file.Boards.Count > DeviceTableSize)
+            throw new InvalidOperationException($"boards.json: {file.Boards.Count} boards, the firmware holds {DeviceTableSize}.");
+        var boards = file.Boards.Select((b, i) => Resolve(b, i, testMode)).ToList();
 
-        var scbs = file.Boards
-            .Where(b => b.Category is "SCB" or "Combined")
-            .Select(b => ToBoardScb(b, testMode))
-            .ToList();
-
-        var dupes = scbs.SelectMany(s => s.Switches.Select(w => (w.Label, s.Name)))
+        var dupes = boards.SelectMany(b => b.Switches.Select(s => (s.Label, b.Name)))
             .GroupBy(x => x.Label).Where(g => g.Count() > 1).ToList();
         if (dupes.Count > 0)
-            throw new InvalidOperationException("Pens labels must be unique across all SCBs (everything finds a pens by its label). Duplicates: " +
+            throw new InvalidOperationException("Pens labels must be unique across all boards (everything finds a pens by its label). Duplicates: " +
                 string.Join("; ", dupes.Select(g => $"'{g.Key}' on {string.Join(" and ", g.Select(x => x.Name))}")));
 
-        Svb = new BoardSvb(file.Svb.Name, file.Svb.Number, scbs);
-        PanelBoards = file.Boards
-            .Where(b => b.Category is "SVB" or "Combined")
-            .Select(b => (b.Name, VAddrs(b, testMode)))
-            .ToList();
+        SvbName = file.Svb.Name;
+        Boards = boards;
     }
 
-    // Boards with a panel (switches + LEDs): SVBs and Combined boards, with
-    // their resolved virtual addresses -- what the panel LED/switch scans
-    // work on.
-    public static IReadOnlyList<(string Name, IReadOnlyList<byte> VAddrs)> PanelBoards { get; private set; } =
-        Array.Empty<(string, IReadOnlyList<byte>)>();
-
-    // Config typos fail here, at startup, instead of as a crash halfway
-    // through a physical scan.
-    static void Validate(BoardDeclaration b)
+    // Config typos fail here, at startup, instead of halfway through a scan.
+    static Board Resolve(BoardDeclaration b, int index, bool testMode)
     {
-        string? problem =
-            b.Category is not ("SCB" or "SVB" or "Combined") ? $"category '{b.Category}' must be SCB, SVB or Combined" :
-            b.MotorBits != null && b.MotorBits.Count != b.Switches.Count ? $"motorBits has {b.MotorBits.Count} entries but switches has {b.Switches.Count}" :
-            b.SignalBits != null && b.SignalBits.Count != 3 ? $"signalBits needs exactly 3 bits (Red/Green1/Green2), has {b.SignalBits.Count}" :
-            b.InverterEnable != null && b.InverterEnable.Port is not ("A" or "B") ? $"inverterEnable.port '{b.InverterEnable.Port}' must be A or B" :
-            null;
-        if (problem != null) throw new InvalidOperationException($"boards.json, board '{b.Name}': {problem}.");
-    }
+        InvalidOperationException Bad(string problem) => new($"boards.json, board '{b.Name}': {problem}.");
 
-    static IReadOnlyList<byte> VAddrs(BoardDeclaration b, bool testMode) =>
-        b.Chips.Select(hex => ArduinoDevice.VirtualAddress(testMode ? 0 : b.Bus, Convert.ToByte(hex, 16))).ToList();
+        if (b.Unknown is { Count: > 0 } unknown)
+            throw Bad($"unknown key(s) {string.Join(", ", unknown.Keys)} -- see PLAN_Phase3.md 3.5.4 for the schema");
+        if (b.Motors != null && b.Motors.Count != b.Switches.Count)
+            throw Bad($"motors has {b.Motors.Count} entries but switches has {b.Switches.Count}");
+        if (b.Signal != null && b.Signal.Count != 3) throw Bad($"signal needs exactly 3 pins (Red/Green1/Green2), has {b.Signal.Count}");
+        if (b.Dreieskive != null && b.Dreieskive.Count != 2) throw Bad($"dreieskive needs exactly 2 pins, has {b.Dreieskive.Count}");
 
-    static BoardScb ToBoardScb(BoardDeclaration b, bool testMode)
-    {
-        var vaddrs = VAddrs(b, testMode);
+        var chips = b.Chips.Select(hex => Convert.ToByte(hex, 16)).ToList();
+        int bus = testMode ? 0 : b.Bus;
+        var vaddrs = chips.Select(real => ArduinoDevice.VirtualAddress(bus, real)).ToList();
 
-        return new BoardScb(
+        Pin PinOf(string text)
+        {
+            string[] parts = text.Split(':');
+            int chip = parts.Length == 2 ? chips.IndexOf(Convert.ToByte(parts[0], 16)) : 0;
+            if (parts.Length > 2 || chip < 0 || chip >= vaddrs.Count || Pin.IndexOf(parts[^1]) is not int pin)
+                throw Bad($"'{text}' is not a pin on this board's chips (e.g. B3, or 0x21:B3)");
+            return new Pin(vaddrs[chip], pin);
+        }
+
+        MotorPins MotorOf(string text)
+        {
+            string[] parts = text.Split('+');
+            var pin1 = PinOf(parts[0]);
+            if (parts.Length == 1) return new MotorPins(pin1);
+            if (parts.Length == 2 && Pin.IndexOf(parts[1]) is int p2 && p2 != pin1.Index) return new MotorPins(pin1, p2);
+            throw Bad($"motor '{text}' must be one pin or two pins on one chip (e.g. A0+A1)");
+        }
+
+        return new Board(
             b.Name,
+            index,
             vaddrs,
-            b.MotorBitFirst ?? 0,
-            b.MotorBits,
-            b.Switches.Select(s => new BoardSwitch(s)).ToList(),
-            b.Dreieskive is { } d ? (d.Base, d.Upper) : null,
-            b.StatusLedBit is { } bit ? ('B', bit) : null,
-            b.InverterEnable is { } inv ? (inv.Port[0], inv.Bit) : null,
-            b.SignalBits,
-            b.TrackDetectBit
-        );
+            b.Switches.Select((label, i) => new BoardSwitch(label, b.Motors is { } m ? MotorOf(m[i]) : null)).ToList(),
+            b.Dreieskive is { } d ? (PinOf(d[0]), PinOf(d[1])) : null,
+            b.StatusLed is { } led ? PinOf(led) : null,
+            b.Signal?.Select(PinOf).ToList(),
+            b.InverterEnable is { } inv ? PinOf(inv) : null,
+            b.TrackDetect is { } td ? PinOf(td) : null,
+            b.Panel);
     }
 
-    // Slot index for a switch = its position across Scbs[].Switches[] in
-    // declaration order -- must match the order MotorScan writes the EEPROM
-    // switch table in.
-    public static IEnumerable<(BoardScb Scb, int MotorBit, string Label, int Slot)> AllSwitchSlots()
+    public static Board? BoardNamed(string name) => Boards.FirstOrDefault(b => b.Name == name);
+
+    // Slot index for a switch = its position across Boards[].Switches[] in
+    // declaration order.
+    public static IEnumerable<(Board Board, BoardSwitch Switch, int Slot)> AllSwitchSlots()
     {
         int slot = 0;
-        foreach (var scb in Svb.Scbs)
-        {
-            for (int i = 0; i < scb.Switches.Count; i++)
-            {
-                yield return (scb, scb.MotorBitFor(i), scb.Switches[i].Label, slot);
-                slot++;
-            }
-        }
+        foreach (var board in Boards)
+            foreach (var sw in board.Switches)
+                yield return (board, sw, slot++);
     }
 
     public static bool TryFindSlotByLabel(string label, out int slot)
     {
-        foreach (var (_, _, lbl, s) in AllSwitchSlots())
+        foreach (var (_, sw, s) in AllSwitchSlots())
         {
-            if (lbl == label) { slot = s; return true; }
+            if (sw.Label == label) { slot = s; return true; }
         }
         slot = -1;
         return false;

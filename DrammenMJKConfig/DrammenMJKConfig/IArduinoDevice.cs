@@ -7,10 +7,9 @@ interface IArduinoDevice
     bool Ping();
     bool Init();
     bool? IsProdMode();
+    (int Stored, int Expected)? Layout();
     bool SetMode(bool prod);
 
-    byte? EepromRead(int addr);
-    bool EepromWrite(int addr, byte val);
     bool EepromErase();
 
     bool McpSetDirection(byte vaddr, char port, byte mask);
@@ -19,8 +18,12 @@ interface IArduinoDevice
     int McpReadPort(byte vaddr, char port);
     int McpReadRegister(byte vaddr, byte reg);
     ArduinoDevice.I2cDiagResult? I2CDiagnostic();
-    int McpPollChange(byte vaddr, char port, byte baseline, int timeoutMs);
     bool McpSetBit(byte vaddr, char port, int bit, bool val);
+
+    // Pin layer: all 16 pins of a chip (bit 0 = A0, -1 on error), and a
+    // masked write of both ports in one transaction.
+    int PinsRead(byte vaddr);
+    bool PinsWrite(byte vaddr, ushort mask, ushort value);
 
     ArduinoDevice.SwitchState ReadSwitch(int slot);
 
@@ -28,10 +31,6 @@ interface IArduinoDevice
     List<HardwareConfig.ResolvedChip>? HardwareConfigDownload();
     string? SystemConfigSend(IEnumerable<string> lines);
     List<string>? SystemConfigDownload();
-    bool SetStatusLed(byte vaddr, int bit);
-    bool SetSignal(byte vaddr, int redBit, int green1Bit, int green2Bit);
-    bool SetInverterEnable(byte vaddr, char port, int bit);
-    bool SetTrackDetection(byte vaddr, int bit, bool activeHigh);
 
     // Firmware runtime loop (panel drives the layout): pause while the tool is connected.
     bool SetRuntime(bool on);

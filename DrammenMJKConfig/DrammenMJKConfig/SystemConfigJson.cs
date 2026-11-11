@@ -1,10 +1,17 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace DrammenMJKConfig;
 
-// Converts between SystemConfig.json (label-keyed, human-facing) and the
-// SCU/SCD wire lines (slot-keyed, firmware-facing). C# owns this translation
-// so the file itself never needs to know about EEPROM slot numbers.
+// Converts between SystemConfig.json (label/board-name keyed, human-facing)
+// and the SCU/SCD wire lines (slot/board-index keyed, firmware-facing). C#
+// owns this translation so the file never needs EEPROM slot numbers. A pin
+// on the wire is "VVPP" (Pin.Token), FFFF = not set. Record formats:
+//   S <slot> <motor> <motor pin 2|FF> <pol> <rett> <avvik>
+//   P <slot> <kind|FF> <target> <pol> <primary> <secondary>
+//   Z, Q <idx> <pin> <target> <role>
+//   D <pinA> <pinB> <cwpol>
+//   L|V <board> <pin>,  G <board> <red> <green1> <green2>,  T <board> <pin> <activeHigh>
 static class SystemConfigJson
 {
     static readonly JsonSerializerOptions ReadOptions = new()
@@ -29,18 +36,17 @@ static class SystemConfigJson
 
     // Panel input table slot -> key: a pens sits at its switch-table slot;
     // dreieskive and askGreen have FIXED slots at the end of the 32-entry
-    // table, so adding pens to boards.json never moves them (their EEPROM
-    // entries would otherwise be read as some other input). Null = no key.
+    // table, so adding pens to boards.json never moves them. Null = no key.
     public const int SvbSlotCount = 32, DreieskiveSlot = 30, AskGreenSlot = 31;
 
     public static IReadOnlyList<string?> SvbSwitchLabelOrder()
     {
         var keys = new string?[SvbSlotCount];
-        foreach (var (_, _, label, slot) in BoardConfig.AllSwitchSlots())
+        foreach (var (_, sw, slot) in BoardConfig.AllSwitchSlots())
         {
             if (slot >= DreieskiveSlot)
-                throw new InvalidOperationException($"Too many pens for the panel table: '{label}' would need slot {slot} (max {DreieskiveSlot - 1}).");
-            keys[slot] = label;
+                throw new InvalidOperationException($"Too many pens for the panel table: '{sw.Label}' would need slot {slot} (max {DreieskiveSlot - 1}).");
+            keys[slot] = sw.Label;
         }
         keys[DreieskiveSlot] = Dreieskive;
         keys[AskGreenSlot] = AskGreen;
@@ -50,103 +56,79 @@ static class SystemConfigJson
     // Panel LED role byte on the wire/in EEPROM <-> name in SystemConfig.json.
     public static readonly string[] LedRoles = ["rett", "avvik", "red", "green1", "green2"];
 
-    static string Hex(string? vaddrHexString)
-    {
-        if (vaddrHexString == null) return "00";
-        byte b = Convert.ToByte(vaddrHexString, 16);
-        return b.ToString("X2");
-    }
+    static string Tok(Pin? pin) => pin?.Token ?? Pin.NoToken;
+    static string Hex(int? value) => value is int v ? $"{v:X2}" : "FF";
+    static int? Byte(string token) => token == "FF" ? null : Convert.ToInt32(token, 16);
 
-    static string HexStr(string wireToken) => $"0x{Convert.ToByte(wireToken, 16):X2}";
+    // ---- Lines, one per record -------------------------------------------------
 
-    // Shared by L (status LED) and G (signal) download handling -- both key
-    // their SystemConfig.json entry by board name, resolved from the wire
-    // line's vaddr via BoardConfig, same as HWD's board rows do implicitly.
-    static string? BoardNameForVAddr(byte vaddr) =>
-        BoardConfig.Svb.Scbs.FirstOrDefault(b => b.VirtualAddress == vaddr)?.Name;
+    public static string SwitchLine(int slot, SwitchEntry sw) =>
+        $"S {slot} {Tok(sw.Motor?.Pin1)} {Hex(sw.Motor?.Pin2Index)} {Hex(sw.Polarity)} {Tok(sw.Rett)} {Tok(sw.Avvik)}";
+
+    public static string ClearSwitchLine(int slot) => SwitchLine(slot, new SwitchEntry());
+
+    public static string DreieskiveLine(DreieskiveEntry d) => $"D {Tok(d.PinA)} {Tok(d.PinB)} {Hex(d.CwPolarity)}";
+
+    public static string StatusLedLine(Board board, Pin? pin) => $"L {board.Index} {Tok(pin)}";
+    public static string InverterEnableLine(Board board, Pin? pin) => $"V {board.Index} {Tok(pin)}";
+    public static string SignalLine(Board board, SignalEntry s) => $"G {board.Index} {Tok(s.Red)} {Tok(s.Green1)} {Tok(s.Green2)}";
+    public static string TrackDetectionLine(Board board, TrackDetectionEntry t) =>
+        $"T {board.Index} {Tok(t.Pin)} {(t.ActiveHigh == true ? 1 : 0):X2}";
 
     public static List<string> BuildUploadLines(SystemConfigFile file, out int switchCount, out int svbSwitchCount)
     {
         var lines = new List<string>();
-        switchCount = 0;
-        svbSwitchCount = 0;
-
-        foreach (var (_, _, label, slot) in BoardConfig.AllSwitchSlots())
-        {
-            if (!file.Switches.TryGetValue(label, out var sw) || !sw.IsConfigured) continue;
-            lines.Add($"S {slot} {Hex(sw.MotorVAddr)} {sw.MotorBit:X2} {sw.Polarity:X2} {Hex(sw.FeedbackVAddr)} {sw.FeedbackRettBit:X2} {sw.FeedbackAvvikBit:X2}");
-            switchCount++;
-        }
+        foreach (var (_, sw, slot) in BoardConfig.AllSwitchSlots())
+            if (file.Switches.TryGetValue(sw.Label, out var entry) && entry.IsConfigured)
+                lines.Add(SwitchLine(slot, entry));
+        switchCount = lines.Count;
 
         var svbLines = SvbSwitchLines(file.SvbSwitches);
         svbSwitchCount = svbLines.Count;
         lines.AddRange(svbLines);
         lines.AddRange(PanelLedLines(file.PanelLeds));
 
-        if (file.Dreieskive.MotorVAddr != null)
-        {
-            byte cwPol = (byte)(file.Dreieskive.CwPolarity ?? 0xFF);
-            lines.Add($"D {Hex(file.Dreieskive.MotorVAddr)} {file.Dreieskive.MotorPinBase ?? 0:X2} {cwPol:X2}");
-        }
+        if (file.Dreieskive.PinA != null) lines.Add(DreieskiveLine(file.Dreieskive));
 
-        foreach (var led in file.StatusLeds.Values)
-        {
-            if (led.VAddr == null) continue;
-            lines.Add($"L {Hex(led.VAddr)} {led.Bit ?? 0:X2}");
-        }
-
-        foreach (var signal in file.Signals.Values)
-        {
-            if (signal.VAddr == null) continue;
-            lines.Add($"G {Hex(signal.VAddr)} {signal.RedBit ?? 0:X2} {signal.Green1Bit ?? 0:X2} {signal.Green2Bit ?? 0:X2}");
-        }
-
-        foreach (var inv in file.InverterEnables.Values)
-        {
-            if (inv.VAddr == null) continue;
-            lines.Add($"V {Hex(inv.VAddr)} {inv.Port ?? "A"} {inv.Bit ?? 0:X2}");
-        }
-
-        foreach (var track in file.TrackDetections.Values)
-        {
-            if (track.VAddr == null) continue;
-            lines.Add($"T {Hex(track.VAddr)} {track.Bit ?? 0:X2} {(track.ActiveHigh == true ? 1 : 0):X2}");
-        }
+        // Board-keyed entries for boards boards.json no longer has are skipped.
+        foreach (var (name, e) in file.StatusLeds)
+            if (BoardConfig.BoardNamed(name) is { } b) lines.Add(StatusLedLine(b, e.Pin));
+        foreach (var (name, e) in file.Signals)
+            if (BoardConfig.BoardNamed(name) is { } b) lines.Add(SignalLine(b, e));
+        foreach (var (name, e) in file.InverterEnables)
+            if (BoardConfig.BoardNamed(name) is { } b) lines.Add(InverterEnableLine(b, e.Pin));
+        foreach (var (name, e) in file.TrackDetections)
+            if (BoardConfig.BoardNamed(name) is { } b) lines.Add(TrackDetectionLine(b, e));
 
         return lines;
     }
 
-    // One "P" line per configured panel input:
-    // P <slot> <vaddr> <port> <bitPri> <bitSec> <kind> <targetSlot> <pol>
-    // kind 0 = pens, 1 = dreieskive (bitPri CW, bitSec CCW), 2 = green request.
+    // One "P" line per configured panel input. Kind 0 = pens, 1 = dreieskive
+    // (primary CW, secondary CCW), 2 = green request.
     public static List<string> SvbSwitchLines(IReadOnlyDictionary<string, SvbSwitchEntry> svbSwitches)
     {
         var lines = new List<string>();
         var svbLabels = SvbSwitchLabelOrder();
         for (int i = 0; i < svbLabels.Count; i++)
         {
-            if (svbLabels[i] is not { } label || !svbSwitches.TryGetValue(label, out var sv) || sv.VAddr == null) continue;
-
-            bool isDreieskive = label == Dreieskive;
-            byte bitPrimary = (byte)(isDreieskive ? sv.BitCw ?? 0xFF : sv.Bit ?? 0);
-            byte bitSecondary = (byte)(isDreieskive ? sv.BitCcw ?? 0xFF : 0xFF);
-            byte kind = (byte)(isDreieskive ? 1 : label == AskGreen ? 2 : 0);
-            byte targetSlot = (byte)(kind == 0 && BoardConfig.TryFindSlotByLabel(label, out int s) ? s : 0xFF);
-            byte polarity = (byte)(kind == 0 ? sv.Polarity ?? 0xFF : 0xFF);
-
-            lines.Add($"P {i} {Hex(sv.VAddr)} {sv.Port ?? "A"} {bitPrimary:X2} {bitSecondary:X2} {kind:X2} {targetSlot:X2} {polarity:X2}");
+            if (svbLabels[i] is not { } label || !svbSwitches.TryGetValue(label, out var sv)) continue;
+            if (label == Dreieskive)
+                lines.Add($"P {i} 01 FF FF {Tok(sv.PinCw)} {Tok(sv.PinCcw)}");
+            else if (label == AskGreen)
+                lines.Add($"P {i} 02 FF FF {Tok(sv.Pin)} {Pin.NoToken}");
+            else
+                lines.Add($"P {i} 00 {i:X2} {Hex(sv.Polarity)} {Tok(sv.Pin)} {Pin.NoToken}");
         }
         return lines;
     }
 
-    // Marks one panel input slot unconfigured on the board (vaddr FF).
+    // Marks one panel input slot unused on the board (kind FF).
     public static string ClearSvbSwitchLine(string label) =>
-        $"P {SvbSwitchLabelOrder().ToList().IndexOf(label)} FF A FF FF FF FF FF";
+        $"P {SvbSwitchLabelOrder().ToList().IndexOf(label)} FF FF FF {Pin.NoToken} {Pin.NoToken}";
 
     // "Z" (clear the board's LED table) then one "Q" per LED, so a restore
-    // leaves exactly the file's LEDs -- none left over from an earlier scan.
-    // Nothing at all when the file has no LEDs, so an older SystemConfig.json
-    // without panelLeds doesn't wipe the board's table.
+    // leaves exactly the file's LEDs. Nothing when the file has none, so a
+    // file without panelLeds doesn't wipe the board's table.
     public static List<string> PanelLedLines(IReadOnlyList<PanelLedEntry> leds)
     {
         var lines = new List<string>();
@@ -160,143 +142,84 @@ static class SystemConfigJson
     // (pass led.Index there, so the edit hits the board's own entry).
     public static string LedLine(int index, PanelLedEntry led)
     {
-        byte target = (byte)(led.Target != SignalTarget && BoardConfig.TryFindSlotByLabel(led.Target ?? "", out int s) ? s : 0xFF);
+        int? target = led.Target != SignalTarget && BoardConfig.TryFindSlotByLabel(led.Target ?? "", out int s) ? s : null;
         int role = Array.IndexOf(LedRoles, led.Role);
-        return $"Q {index} {Hex(led.VAddr)} {led.Port ?? "A"} {led.Bit ?? 0:X2} {target:X2} {role:X2}";
+        return $"Q {index} {Tok(led.Pin)} {Hex(target)} {Hex(role < 0 ? null : role)}";
     }
 
-    // Marks one LED table entry unused on the board (vaddr FF).
-    public static string ClearLedLine(int index) => $"Q {index} FF A 00 FF 00";
+    // Marks one LED table entry unused on the board.
+    public static string ClearLedLine(int index) => $"Q {index} {Pin.NoToken} FF FF";
 
-    // Returns the lines that couldn't be parsed (wrong field count, bad hex,
-    // unknown record or LED role). Records for slots/boards boards.json doesn't know are
-    // ignored on purpose and not counted.
+    // Returns the lines that couldn't be parsed. Records for slots/boards
+    // boards.json doesn't know are ignored on purpose and not counted.
     public static List<string> ApplyDownloadLines(SystemConfigFile file, IEnumerable<string> lines)
     {
         var unreadable = new List<string>();
-        var slotToLabel = BoardConfig.AllSwitchSlots().ToDictionary(s => s.Slot, s => s.Label);
+        var slotToLabel = BoardConfig.AllSwitchSlots().ToDictionary(s => s.Slot, s => s.Switch.Label);
         var svbLabels = SvbSwitchLabelOrder();
         bool clearedLeds = false; // the board's LED table replaces the file's, not appends to it
 
+        string? BoardName(string index) => int.Parse(index, CultureInfo.InvariantCulture) is int i && i < BoardConfig.Boards.Count
+            ? BoardConfig.Boards[i].Name : null;
+
         foreach (string line in lines)
         {
-            var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0) continue;
+            var p = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (p.Length == 0) continue;
 
             try
             {
-                switch (parts[0])
+                switch (p)
                 {
-                    case "S" when parts.Length == 8:
+                    case ["S", var slot, var motor, var pin2, var pol, var rett, var avvik]:
                     {
-                        int slot = int.Parse(parts[1]);
-                        if (!slotToLabel.TryGetValue(slot, out string? label)) break;
+                        if (!slotToLabel.TryGetValue(int.Parse(slot, CultureInfo.InvariantCulture), out string? label)) break;
                         file.Switches[label] = new SwitchEntry
                         {
-                            MotorVAddr = HexStr(parts[2]),
-                            MotorBit = Convert.ToInt32(parts[3], 16),
-                            Polarity = Convert.ToInt32(parts[4], 16),
-                            FeedbackVAddr = HexStr(parts[5]),
-                            FeedbackRettBit = Convert.ToInt32(parts[6], 16),
-                            FeedbackAvvikBit = Convert.ToInt32(parts[7], 16),
+                            Motor = Pin.FromToken(motor) is { } m ? new MotorPins(m, Byte(pin2)) : null,
+                            Polarity = Byte(pol),
+                            Rett = Pin.FromToken(rett),
+                            Avvik = Pin.FromToken(avvik),
                         };
                         break;
                     }
-                    case "P" when parts.Length == 9:
+                    case ["P", var slot, var kind, _, var pol, var pri, var sec]:
                     {
-                        // P <slot> <vaddr> <port> <bitPri> <bitSec> <kind> <targetSlot> <pol>
-                        int slot = int.Parse(parts[1]);
-                        if (slot < 0 || slot >= svbLabels.Count || svbLabels[slot] is not { } label) break;
-                        var entry = new SvbSwitchEntry { VAddr = HexStr(parts[2]), Port = parts[3] };
-                        if (label == Dreieskive)
-                        {
-                            if (parts[4] != "FF") entry.BitCw = Convert.ToInt32(parts[4], 16);
-                            if (parts[5] != "FF") entry.BitCcw = Convert.ToInt32(parts[5], 16);
-                        }
-                        else
-                        {
-                            entry.Bit = Convert.ToInt32(parts[4], 16);
-                            if (parts[8] != "FF") entry.Polarity = Convert.ToInt32(parts[8], 16);
-                        }
-                        file.SvbSwitches[label] = entry;
+                        int i = int.Parse(slot, CultureInfo.InvariantCulture);
+                        if (i < 0 || i >= svbLabels.Count || svbLabels[i] is not { } label) break;
+                        if (Byte(kind) is not (0 or 1 or 2)) { unreadable.Add(line); break; }
+                        file.SvbSwitches[label] = label == Dreieskive
+                            ? new SvbSwitchEntry { PinCw = Pin.FromToken(pri), PinCcw = Pin.FromToken(sec) }
+                            : new SvbSwitchEntry { Pin = Pin.FromToken(pri), Polarity = label == AskGreen ? null : Byte(pol) };
                         break;
                     }
-                    case "Q" when parts.Length == 7:
+                    case ["Q", var idx, var pin, var target, var roleTok]:
                     {
-                        // Q <idx> <vaddr> <port> <bit> <targetSlot> <role>
-                        int role = Convert.ToInt32(parts[6], 16);
+                        int role = Convert.ToInt32(roleTok, 16);
                         if (role < 0 || role >= LedRoles.Length) { unreadable.Add(line); break; }
-                        string? target = parts[5] == "FF" ? SignalTarget
-                            : slotToLabel.GetValueOrDefault(Convert.ToInt32(parts[5], 16));
-                        if (target == null) break;
+                        string? t = target == "FF" ? SignalTarget : slotToLabel.GetValueOrDefault(Convert.ToInt32(target, 16));
+                        if (t == null) break;
                         if (!clearedLeds) { file.PanelLeds.Clear(); clearedLeds = true; }
-                        file.PanelLeds.Add(new PanelLedEntry
-                        {
-                            Index = int.Parse(parts[1]),
-                            VAddr = HexStr(parts[2]),
-                            Port = parts[3],
-                            Bit = Convert.ToInt32(parts[4], 16),
-                            Target = target,
-                            Role = LedRoles[role],
-                        });
+                        file.PanelLeds.Add(new PanelLedEntry { Index = int.Parse(idx, CultureInfo.InvariantCulture), Pin = Pin.FromToken(pin), Target = t, Role = LedRoles[role] });
                         break;
                     }
-                    case "D" when parts.Length == 4:
-                        file.Dreieskive = new DreieskiveEntry
-                        {
-                            MotorVAddr = HexStr(parts[1]),
-                            MotorPinBase = Convert.ToInt32(parts[2], 16),
-                            CwPolarity = parts[3] == "FF" ? null : Convert.ToInt32(parts[3], 16),
-                        };
+                    case ["D", var a, var b, var cw]:
+                        file.Dreieskive = new DreieskiveEntry { PinA = Pin.FromToken(a), PinB = Pin.FromToken(b), CwPolarity = Byte(cw) };
                         break;
-                    case "L" when parts.Length == 3:
-                    {
-                        string? boardName = BoardNameForVAddr(Convert.ToByte(parts[1], 16));
-                        if (boardName == null) break; // vaddr not in BoardConfig -- nowhere to key this by name
-                        file.StatusLeds[boardName] = new StatusLedEntry
-                        {
-                            VAddr = HexStr(parts[1]),
-                            Bit = Convert.ToInt32(parts[2], 16),
-                        };
+                    case ["L", var idx, var pin]:
+                        if (BoardName(idx) is { } ln) file.StatusLeds[ln] = new PinEntry { Pin = Pin.FromToken(pin) };
                         break;
-                    }
-                    case "G" when parts.Length == 5:
-                    {
-                        string? boardName = BoardNameForVAddr(Convert.ToByte(parts[1], 16));
-                        if (boardName == null) break;
-                        file.Signals[boardName] = new SignalEntry
-                        {
-                            VAddr = HexStr(parts[1]),
-                            RedBit = Convert.ToInt32(parts[2], 16),
-                            Green1Bit = Convert.ToInt32(parts[3], 16),
-                            Green2Bit = Convert.ToInt32(parts[4], 16),
-                        };
+                    case ["V", var idx, var pin]:
+                        if (BoardName(idx) is { } vn) file.InverterEnables[vn] = new PinEntry { Pin = Pin.FromToken(pin) };
                         break;
-                    }
-                    case "V" when parts.Length == 4:
-                    {
-                        string? boardName = BoardNameForVAddr(Convert.ToByte(parts[1], 16));
-                        if (boardName == null) break;
-                        file.InverterEnables[boardName] = new InverterEnableEntry
-                        {
-                            VAddr = HexStr(parts[1]),
-                            Port = parts[2],
-                            Bit = Convert.ToInt32(parts[3], 16),
-                        };
+                    case ["G", var idx, var red, var g1, var g2]:
+                        if (BoardName(idx) is { } gn)
+                            file.Signals[gn] = new SignalEntry { Red = Pin.FromToken(red), Green1 = Pin.FromToken(g1), Green2 = Pin.FromToken(g2) };
                         break;
-                    }
-                    case "T" when parts.Length == 4:
-                    {
-                        string? boardName = BoardNameForVAddr(Convert.ToByte(parts[1], 16));
-                        if (boardName == null) break;
-                        file.TrackDetections[boardName] = new TrackDetectionEntry
-                        {
-                            VAddr = HexStr(parts[1]),
-                            Bit = Convert.ToInt32(parts[2], 16),
-                            ActiveHigh = parts[3] != "00",
-                        };
+                    case ["T", var idx, var pin, var activeHigh]:
+                        if (BoardName(idx) is { } tn)
+                            file.TrackDetections[tn] = new TrackDetectionEntry { Pin = Pin.FromToken(pin), ActiveHigh = activeHigh != "00" };
                         break;
-                    }
                     default:
                         unreadable.Add(line);
                         break;

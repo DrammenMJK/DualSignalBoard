@@ -1,14 +1,11 @@
 namespace DrammenMJKConfig;
 
-// Live preview of the (not-yet-built, see PLAN_Phase2.md's autonomous
-// runtime loop) PC-less behaviour, using only the panel board itself: reads
-// each pens' panel switch (Config -> 5, Panel switch scan's result -- a
-// single input bit + polarity, no motor/feedback involved) and drives its
-// panel Rett/Avvik LED(s) to match. Needs no motor board at all -- the panel
-// switch and the panel LED are both on the SVB/panel chip. Signal-lamp LEDs
-// (Target == "signal") aren't touched -- their aspect depends on more than
-// one switch and isn't this session's job.
-sealed class PanelLedSyncSession(IArduinoDevice arduino, PanelScanSession scan)
+// Live preview of the PC-less panel behaviour, using only the panel board:
+// reads each pens' panel switch (Panel switch scan's result -- one input pin
+// + polarity, no motor/feedback involved) and drives its panel Rett/Avvik
+// LED(s) to match. Signal-lamp LEDs aren't touched -- their aspect depends on
+// more than one switch.
+sealed class PanelLedSyncSession(PinIo io, PanelScanSession scan)
 {
     public void Run()
     {
@@ -21,17 +18,17 @@ sealed class PanelLedSyncSession(IArduinoDevice arduino, PanelScanSession scan)
 
         var pensSwitches = panel.SvbSwitches
             .Where(kv => kv.Key != SystemConfigJson.Dreieskive && kv.Key != SystemConfigJson.AskGreen)
-            .Where(kv => kv.Value.VAddr != null && kv.Value.Port != null && kv.Value.Bit != null && kv.Value.Polarity != null)
-            .ToDictionary(kv => kv.Key, kv => kv.Value);
+            .Where(kv => kv.Value.Pin != null && kv.Value.Polarity != null)
+            .ToDictionary(kv => kv.Key, kv => (Pin: kv.Value.Pin!.Value, Polarity: kv.Value.Polarity!.Value));
 
         var ledsByPens = panel.PanelLeds
-            .Where(l => l.Target != null && l.Target != SystemConfigJson.SignalTarget)
+            .Where(l => l.Target != null && l.Target != SystemConfigJson.SignalTarget && l.Pin != null)
             .GroupBy(l => l.Target!)
             .ToDictionary(g => g.Key, g => g.ToList());
 
         var pens = ledsByPens.Keys.ToList();
         foreach (string label in pens.Where(p => !pensSwitches.ContainsKey(p)))
-            Console.WriteLine($"  {label}: has panel LED(s) but no panel switch configured -- run Config -> 5 (Panel switch scan), skipping.");
+            Console.WriteLine($"  {label}: has panel LED(s) but no panel switch configured -- run the Panel switch scan, skipping.");
         pens = pens.Where(pensSwitches.ContainsKey).ToList();
         if (pens.Count == 0) { Console.WriteLine("  Nothing to sync."); Console.WriteLine(); return; }
 
@@ -39,22 +36,23 @@ sealed class PanelLedSyncSession(IArduinoDevice arduino, PanelScanSession scan)
         Console.WriteLine();
         while (Console.KeyAvailable) Console.ReadKey(intercept: true); // drop stale keys
 
+        // Only the chips that answer: pens whose panel switch is on a chip that
+        // doesn't (cable fault) are left out.
+        var chips = pens.Select(p => pensSwitches[p].Pin.VAddr).Distinct().ToList();
+        var missing = chips.Where(v => io.ReadChip(v) < 0).ToList();
+        if (missing.Count > 0)
+        {
+            Console.WriteLine($"  Not answering, left out: {PinIo.Chips(missing)} ({string.Join(", ", pens.Where(p => missing.Contains(pensSwitches[p].Pin.VAddr)))}).");
+            chips = chips.Except(missing).ToList();
+            pens = pens.Where(p => chips.Contains(pensSwitches[p].Pin.VAddr)).ToList();
+            if (pens.Count == 0) { Console.WriteLine(); return; }
+        }
         string? shown = null;
         while (!Console.KeyAvailable)
         {
-            // One read per distinct (vaddr, port) -- several pens' switches
-            // often share a chip/port, no point reading it twice.
-            var reads = new Dictionary<(byte, char), int>();
-            bool allOk = true;
-            foreach (var sw in pens.Select(p => pensSwitches[p]))
-            {
-                var key = (Convert.ToByte(sw.VAddr!, 16), sw.Port![0]);
-                if (reads.ContainsKey(key)) continue;
-                int g = arduino.McpReadPort(key.Item1, key.Item2);
-                reads[key] = g;
-                if (g < 0) allOk = false;
-            }
-            if (!allOk)
+            // One read per chip -- several pens' switches often share one.
+            var reads = chips.ToDictionary(v => v, io.ReadChip);
+            if (reads.Values.Any(v => v < 0))
             {
                 Console.Write("\r  No response from the panel.".PadRight(60));
                 Thread.Sleep(200);
@@ -64,16 +62,11 @@ sealed class PanelLedSyncSession(IArduinoDevice arduino, PanelScanSession scan)
             var parts = new List<string>();
             foreach (string label in pens)
             {
-                var sw = pensSwitches[label];
-                int level = (reads[(Convert.ToByte(sw.VAddr!, 16), sw.Port![0])] >> sw.Bit!.Value) & 1;
-                bool rett = level == sw.Polarity!.Value;
-
-                foreach (var led in ledsByPens[label])
-                {
-                    if (led.VAddr == null || led.Port == null || led.Bit == null) continue;
-                    bool on = led.Role == "rett" ? rett : led.Role == "avvik" && !rett;
-                    arduino.McpSetBit(Convert.ToByte(led.VAddr, 16), led.Port[0], led.Bit.Value, PanelScanSession.LedLevel(on));
-                }
+                var (pin, polarity) = pensSwitches[label];
+                bool rett = (pin.IsHighIn(reads[pin.VAddr]) ? 1 : 0) == polarity;
+                io.Write(ledsByPens[label]
+                    .Select(led => (led.Pin!.Value, PanelScanSession.LedLevel(led.Role == "rett" ? rett : led.Role == "avvik" && !rett)))
+                    .ToArray());
                 parts.Add($"{label}={(rett ? "Rett" : "Avvik")}");
             }
 

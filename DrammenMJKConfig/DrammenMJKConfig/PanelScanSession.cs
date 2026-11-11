@@ -2,68 +2,54 @@ using static DrammenMJKConfig.ConfigInputHelpers;
 
 namespace DrammenMJKConfig;
 
-// SVB panel scans -- the panel side of a stillverk (Fossli SVB etc.):
-//   LED scan:    lights every output pin of the panel board in turn; the
-//                operator says which pens it belongs to (Rett/Avvik), or that
-//                it's a signal lamp (Red/Green1/Green2), or unused.
+// Panel scans -- the panel side of a stillverk, on any board with
+// "panel": true in boards.json:
+//   LED scan:    lights every output pin of the board in turn; the operator
+//                says which pens it belongs to (Rett/Avvik), or that it's a
+//                signal lamp (Red/Green1/Green2), or unused. Pins the board
+//                declares for a device (motors, signal, status LED, inverter
+//                enable) are never lit -- one could be a motor.
 //   Switch scan: the operator flips a panel switch / presses the button; the
 //                changed input pin is detected and the operator says what it
 //                controls (a pens, dreieskive CW/CCW, or the green request).
-// Which pins are outputs/inputs is read live from the chip's IODIR, so
-// hardware.json must have been uploaded for the panel board first. Results go
-// to SystemConfig.json (panelLeds / svbSwitches) and to the Arduino's EEPROM.
-// Storage only -- nothing drives the LEDs or acts on the inputs yet.
-sealed class PanelScanSession(IArduinoDevice arduino)
+// Which pins are outputs/inputs is read live from the chips' IODIR, so
+// hardware.json must have been uploaded first. Results go to EEPROM and
+// SystemConfig.json (panelLeds / svbSwitches).
+sealed class PanelScanSession(PinIo io, SystemConfigStore store)
 {
-    const byte IodirA = 0x00, IodirB = 0x01;
-
-    // Picks a pens in two steps -- SCB, then a pens on it -- so any number of
-    // SCBs/pens fits, and a panel can drive LEDs for pens on another SVB's
-    // SCBs (Havna LEDs on the Fossli panel). The SCB step is skipped when
-    // only one SCB has a pens to offer. `mark` decorates a label (e.g. * =
-    // already configured). Null on Esc.
+    // Picks a pens in two steps -- board, then a pens on it -- so any number
+    // of boards/pens fits, and a panel can drive LEDs for pens on another
+    // SVB's boards. The board step is skipped when only one board has a pens
+    // to offer. `mark` decorates a label (e.g. * = already configured). Null on Esc.
     internal static string? PickPens(Func<string, bool>? allowed = null, Func<string, string>? mark = null)
     {
-        var scbs = BoardConfig.Svb.Scbs
-            .Select(s => (s.Name, Labels: s.Switches.Select(w => w.Label).Where(allowed ?? (_ => true)).ToList()))
+        var boards = BoardConfig.Boards
+            .Select(b => (b.Name, Labels: b.Switches.Select(w => w.Label).Where(allowed ?? (_ => true)).ToList()))
             .Where(g => g.Labels.Count > 0)
             .ToList();
-        if (scbs.Count == 0) { Console.WriteLine("  No pens to pick."); return null; }
+        if (boards.Count == 0) { Console.WriteLine("  No pens to pick."); return null; }
 
-        var scb = scbs[0];
-        if (scbs.Count > 1)
+        var board = boards[0];
+        if (boards.Count > 1)
         {
-            Console.Write("  SCB:  " + string.Join("  ", scbs.Select((g, i) => $"{ZeroBasedKeys[i]}={g.Name}")) + "  (Esc = cancel): ");
-            int i = ReadKeyIndex(scbs.Count);
+            Console.Write("  Board:  " + string.Join("  ", boards.Select((g, i) => $"{ZeroBasedKeys[i]}={g.Name}")) + "  (Esc = cancel): ");
+            int i = ReadKeyIndex(boards.Count);
             if (i < 0) return null;
-            scb = scbs[i];
+            board = boards[i];
         }
-        Console.Write($"  Pens on {scb.Name}:  " + string.Join("  ", scb.Labels.Select((l, i) => $"{ZeroBasedKeys[i]}={(mark ?? (x => x))(l)}")) + "  (Esc = cancel): ");
-        int p = ReadKeyIndex(scb.Labels.Count);
-        return p < 0 ? null : scb.Labels[p];
+        Console.Write($"  Pens on {board.Name}:  " + string.Join("  ", board.Labels.Select((l, i) => $"{ZeroBasedKeys[i]}={(mark ?? (x => x))(l)}")) + "  (Esc = cancel): ");
+        int p = ReadKeyIndex(board.Labels.Count);
+        return p < 0 ? null : board.Labels[p];
     }
 
     // Panel tables as the Arduino holds them (EEPROM is the source of truth).
-    internal SystemConfigFile? ReadPanel()
-    {
-        var lines = arduino.SystemConfigDownload();
-        if (lines == null) { Console.WriteLine("  Timeout reading config from the Arduino."); return null; }
-        var file = new SystemConfigFile();
-        SystemConfigJson.ApplyDownloadLines(file, lines);
-        return file;
-    }
+    internal SystemConfigFile? ReadPanel() => store.Download();
 
-    // Mirrors the panel tables into SystemConfig.json and sends `lines` to the Arduino.
+    // Sends `lines` to the Arduino and mirrors the panel tables into SystemConfig.json.
     internal void Store(SystemConfigFile panel, List<string> lines)
     {
-        var file = SystemConfigSession.LoadOrNew();
-        file.SvbSwitches = panel.SvbSwitches;
-        file.PanelLeds = panel.PanelLeds;
-        SystemConfigJson.Save(file, SystemConfigSession.DefaultPath);
-        string? error = arduino.SystemConfigSend(lines);
-        Console.WriteLine(error == null
-            ? "  Stored (SystemConfig.json + Arduino)."
-            : $"  Saved to SystemConfig.json, but the Arduino upload failed ({error}) -- restore later with Config -> J.");
+        if (store.Store(lines, file => { file.SvbSwitches = panel.SvbSwitches; file.PanelLeds = panel.PanelLeds; }))
+            Console.WriteLine("  Stored (Arduino + SystemConfig.json).");
     }
 
     // Asks what an LED is. False on Esc; target null = unused/nothing lit.
@@ -96,41 +82,27 @@ sealed class PanelScanSession(IArduinoDevice arduino)
         }
     }
 
-    internal static (string Name, IReadOnlyList<byte> VAddrs)? PickPanelBoard()
-    {
-        var boards = BoardConfig.PanelBoards;
-        if (boards.Count == 0) { Console.WriteLine("  No SVB/Combined board in boards.json."); return null; }
-        int i = PickBoard(boards.Select(b => $"{b.Name} ({string.Join(",", b.VAddrs.Select(v => $"0x{v:X2}"))})"));
-        return i < 0 ? null : boards[i];
-    }
+    internal static Board? PickPanelBoard() =>
+        PickBoard(BoardConfig.PanelBoards, "No board in boards.json has \"panel\": true.");
 
-    // Every (vaddr, port, bit) whose IODIR bit equals `wantInput`. Null if a
-    // chip doesn't answer.
-    internal List<(byte VAddr, char Port, int Bit)>? Pins(IReadOnlyList<byte> vaddrs, bool wantInput)
+    // The board's input pins, or its output pins minus the ones its declared
+    // devices drive -- from the chips that answer. Chips that don't are
+    // reported and left out. Null (with a message) if none answers.
+    internal List<Pin>? Pins(Board board, bool inputs)
     {
-        var pins = new List<(byte, char, int)>();
-        foreach (byte v in vaddrs)
-        {
-            foreach (char port in "AB")
-            {
-                int iodir = arduino.McpReadRegister(v, port == 'A' ? IodirA : IodirB);
-                if (iodir < 0) { Console.WriteLine($"  0x{v:X2} doesn't answer -- board connected, hardware.json uploaded?"); return null; }
-                for (int b = 0; b < 8; b++)
-                    if ((((iodir >> b) & 1) == 1) == wantInput) pins.Add((v, port, b));
-            }
-        }
-        return pins;
+        var pins = io.PinsOf(board.VAddrs, inputs, out var missing);
+        if (missing.Count == board.VAddrs.Count) { Console.WriteLine($"  {board.Name} doesn't answer -- check the cable and power."); return null; }
+        if (missing.Count > 0) Console.WriteLine($"  Not answering, left out: {PinIo.Chips(missing)}.");
+        return inputs ? pins : pins.Except(board.DeclaredOutputs).ToList();
     }
 
     // Pin level that lights (or darkens) a panel LED. Panel LEDs are active-low: on = low.
     internal static bool LedLevel(bool lit) => !lit;
 
-    internal static string Pin(byte vaddr, char port, int bit) => $"0x{vaddr:X2} {port}{bit}";
-
-    // One panel input as a table cell row: key, pin(s), and Rett level.
+    // One panel input as a table row: key, pin(s), and Rett level.
     internal static string FormatInput(string key, SvbSwitchEntry e) => key == SystemConfigJson.Dreieskive
-        ? $"{key,-10} {e.VAddr} {e.Port}  CW=bit{e.BitCw?.ToString() ?? "?"}  CCW=bit{e.BitCcw?.ToString() ?? "?"}"
-        : $"{key,-10} {e.VAddr} {e.Port}{e.Bit}" + (e.Polarity is int p ? $"  Rett = {(p == 1 ? "High" : "Low")}" : "");
+        ? $"{key,-10} CW={e.PinCw?.ToString() ?? "?"}  CCW={e.PinCcw?.ToString() ?? "?"}"
+        : $"{key,-10} {e.Pin}" + (e.Polarity is int p ? $"  Rett = {(p == 1 ? "High" : "Low")}" : "");
 
     // -------------------------------------------------------------------------
     // Step 1: panel LED scan
@@ -138,17 +110,16 @@ sealed class PanelScanSession(IArduinoDevice arduino)
     public void LedScan()
     {
         Console.WriteLine();
-        Console.WriteLine("--- Panel LED scan (SVB) ---");
+        Console.WriteLine("--- Panel LED scan ---");
         Console.WriteLine("Lights each output pin of the panel in turn -- say what the lit LED is.");
         Console.WriteLine();
 
         if (PickPanelBoard() is not { } board) return;
-        if (Pins(board.VAddrs, wantInput: false) is not { } outputs) return;
-        if (outputs.Count == 0) { Console.WriteLine("  No output pins -- upload hardware.json first?"); return; }
+        if (Pins(board, inputs: false) is not { } outputs) return;
+        if (outputs.Count == 0) { Console.WriteLine("  No output pins (other than declared devices) -- upload hardware.json first?"); return; }
 
         if (ReadPanel() is not { } panel) return;
-        var vaddrs = board.VAddrs.Select(v => $"0x{v:X2}").ToHashSet();
-        bool OnThisBoard(PanelLedEntry l) => vaddrs.Contains(l.VAddr ?? "");
+        bool OnThisBoard(PanelLedEntry l) => l.Pin is { } p && board.VAddrs.Contains(p.VAddr);
 
         // Resume: LEDs this board already has can be kept and their pins skipped.
         var leds = new List<PanelLedEntry>();
@@ -161,25 +132,24 @@ sealed class PanelScanSession(IArduinoDevice arduino)
             if (k == EscKey) { Console.WriteLine(); return; }
             if (k == 'K') leds.AddRange(panel.PanelLeds.Where(OnThisBoard));
         }
-        var done = leds.Select(l => (l.VAddr, l.Port, l.Bit)).ToHashSet();
-        var todo = outputs.Where(p => !done.Contains(($"0x{p.VAddr:X2}", p.Port.ToString(), p.Bit))).ToList();
+        var done = leds.Select(l => l.Pin).ToHashSet();
+        var todo = outputs.Where(p => !done.Contains(p)).ToList();
         Console.WriteLine($"{todo.Count} output pin(s) to go. Pins answered 0 (unused) aren't stored, so a resumed scan asks them again.");
 
-        // Boot leaves OLAT at 0x00, which lights every active-low LED -- start dark.
-        foreach (var (v, port, bit) in outputs) arduino.McpSetBit(v, port, bit, LedLevel(lit: false));
+        // Boot leaves the outputs at 0, which lights every active-low LED -- start dark.
+        io.Write(outputs.Select(p => (p, LedLevel(lit: false))).ToArray());
 
         bool stopped = false;
-        foreach (var (v, port, bit) in todo)
+        foreach (var pin in todo)
         {
-            arduino.McpSetBit(v, port, bit, LedLevel(lit: true));
+            io.Write((pin, LedLevel(lit: true)));
             Console.WriteLine();
-            Console.WriteLine($"  {Pin(v, port, bit)} lit.");
+            Console.WriteLine($"  {pin} lit.");
             bool answered = AskLedTarget(out string? target, out string? role);
-            arduino.McpSetBit(v, port, bit, LedLevel(lit: false));
+            io.Write((pin, LedLevel(lit: false)));
 
             if (!answered) { stopped = true; break; }
-            if (target != null)
-                leds.Add(new PanelLedEntry { VAddr = $"0x{v:X2}", Port = port.ToString(), Bit = bit, Target = target, Role = role });
+            if (target != null) leds.Add(new PanelLedEntry { Pin = pin, Target = target, Role = role });
         }
 
         if (stopped)
@@ -193,7 +163,7 @@ sealed class PanelScanSession(IArduinoDevice arduino)
         Console.WriteLine();
         Console.WriteLine($"{leds.Count} LED(s) on this board:");
         foreach (var g in leds.GroupBy(l => l.Target))
-            Console.WriteLine($"  {g.Key,-7} " + string.Join("  ", g.Select(l => $"{l.Role}={l.VAddr} {l.Port}{l.Bit}")));
+            Console.WriteLine($"  {g.Key,-7} " + string.Join("  ", g.Select(l => $"{l.Role}={l.Pin}")));
 
         // Only this board's LEDs are replaced -- other panel boards' stay.
         panel.PanelLeds = panel.PanelLeds.Where(l => !OnThisBoard(l)).Concat(leds).ToList();
@@ -207,80 +177,62 @@ sealed class PanelScanSession(IArduinoDevice arduino)
     public void SwitchScan()
     {
         Console.WriteLine();
-        Console.WriteLine("--- Panel switch scan (SVB) ---");
+        Console.WriteLine("--- Panel switch scan ---");
         Console.WriteLine("Flip one panel switch (or press the button) at a time -- the changed input is detected.");
         Console.WriteLine("Dreieskive: move it from the middle to CW, back to the middle, then to CCW.");
         Console.WriteLine();
 
         if (PickPanelBoard() is not { } board) return;
-        if (Pins(board.VAddrs, wantInput: true) is not { } inputs) return;
+        if (Pins(board, inputs: true) is not { } inputs) return;
         if (inputs.Count == 0) { Console.WriteLine("  No input pins -- upload hardware.json first?"); return; }
 
-        // Input mask per (vaddr, port), so output pins (LEDs) never count as a change.
-        var masks = inputs.GroupBy(p => (p.VAddr, p.Port))
-            .ToDictionary(g => g.Key, g => g.Aggregate(0, (m, p) => m | (1 << p.Bit)));
-
-        Dictionary<(byte, char), int>? Read()
-        {
-            var r = new Dictionary<(byte, char), int>();
-            foreach (var key in masks.Keys)
-            {
-                int val = arduino.McpReadPort(key.Item1, key.Item2);
-                if (val < 0) return null;
-                r[key] = val & masks[key];
-            }
-            return r;
-        }
+        // Only input pins count as a change (LEDs on the same chip never do).
+        var watch = new InputWatch(io, inputs.GroupBy(p => p.VAddr)
+            .ToDictionary(g => g.Key, g => (ushort)g.Aggregate(0, (m, p) => m | p.Mask)));
 
         if (ReadPanel() is not { } panel) return;
-        // Resume: what's already assigned stays; flip only the remaining switches.
         if (panel.SvbSwitches.Count > 0)
             Console.WriteLine($"Already configured (kept unless reassigned): {string.Join(", ", panel.SvbSwitches.Keys)}");
 
         // Which key (if any) already uses this input pin.
-        string? Owner(string vs, string ps, int bit) => panel.SvbSwitches.FirstOrDefault(kv =>
-            kv.Value.VAddr == vs && kv.Value.Port == ps && (kv.Value.Bit == bit || kv.Value.BitCw == bit || kv.Value.BitCcw == bit)).Key;
+        string? Owner(Pin pin) => panel.SvbSwitches.FirstOrDefault(kv => kv.Value.Pins.Contains(pin)).Key;
 
         var found = new Dictionary<string, SvbSwitchEntry>();
         var cleared = new List<string>();
 
         while (true)
         {
-            var baseline = Read();
+            var baseline = watch.Snapshot();
             if (baseline == null) { Console.WriteLine("  I2C error reading inputs."); return; }
 
             Console.Write("Waiting for a panel input to change (Esc = done)... ");
             while (Console.KeyAvailable) Console.ReadKey(intercept: true);
-            Dictionary<(byte, char), int>? now = null, last = null;
+            Dictionary<byte, int>? now = null, last = null;
             bool done = false;
             while (true)
             {
                 if (Console.KeyAvailable && Console.ReadKey(intercept: true).Key == ConsoleKey.Escape) { done = true; break; }
-                now = Read();
+                now = watch.Snapshot();
                 // Changed AND the same on two reads in a row -- rides out contact bounce.
-                if (now != null && last != null && now.Keys.Any(k => now[k] != baseline[k])
-                    && now.Keys.All(k => now[k] == last[k])) break;
+                if (now != null && last != null && watch.Changes(baseline, now).Count > 0 && watch.Changes(last, now).Count == 0) break;
                 last = now;
                 Thread.Sleep(50);
             }
             if (done) { Console.WriteLine("[Esc]"); break; }
 
-            var changed = now!.Keys.SelectMany(k => Enumerable.Range(0, 8)
-                    .Where(b => (((now[k] ^ baseline[k]) >> b) & 1) == 1)
-                    .Select(b => (VAddr: k.Item1, Port: k.Item2, Bit: b, Level: (now[k] >> b) & 1)))
-                .ToList();
+            var changed = watch.Changes(baseline, now!);
             Console.WriteLine();
             if (changed.Count != 1)
             {
-                Console.WriteLine($"  {changed.Count} inputs changed at once ({string.Join(", ", changed.Select(c => Pin(c.VAddr, c.Port, c.Bit)))}) -- one at a time, please.");
+                Console.WriteLine($"  {changed.Count} inputs changed at once ({string.Join(", ", changed.Select(c => c.Pin))}) -- one at a time, please.");
                 Thread.Sleep(300);
                 continue;
             }
 
-            var (v, port, bit, level) = changed[0];
-            string vs = $"0x{v:X2}", ps = port.ToString();
-            string? owner = Owner(vs, ps, bit);
-            Console.WriteLine($"  {Pin(v, port, bit)} changed to {(level == 1 ? "High" : "Low")}{(owner != null ? $"  (currently: {owner})" : "")}.");
+            var (pin, high) = changed[0];
+            int level = high ? 1 : 0;
+            string? owner = Owner(pin);
+            Console.WriteLine($"  {pin} changed to {(high ? "High" : "Low")}{(owner != null ? $"  (currently: {owner})" : "")}.");
             Console.Write("  What is it?  (P = pens, C = dreieskive CW, W = dreieskive CCW, G = green request, 0 = ignore): ");
             char c = char.ToUpper(ReadChar(ch => ch == '0' || char.ToUpper(ch) is 'P' or 'C' or 'W' or 'G'));
             Console.WriteLine(c);
@@ -303,21 +255,19 @@ sealed class PanelScanSession(IArduinoDevice arduino)
                 char r = char.ToUpper(ReadChar(ch => char.ToUpper(ch) is 'R' or 'A'));
                 Console.WriteLine(r);
                 // Polarity = the input level that means Rett.
-                found[label] = new SvbSwitchEntry { VAddr = vs, Port = ps, Bit = bit, Polarity = r == 'R' ? level : 1 - level };
+                found[label] = new SvbSwitchEntry { Pin = pin, Polarity = r == 'R' ? level : 1 - level };
             }
             else if (c is 'C' or 'W')
             {
-                // Builds on a stored half (e.g. CW done before a restart).
-                var d = panel.SvbSwitches.TryGetValue(SystemConfigJson.Dreieskive, out var e) ? e : new SvbSwitchEntry { VAddr = vs, Port = ps };
-                if (d.VAddr != vs || d.Port != ps)
-                    Console.WriteLine($"  Warning: CW and CCW are on different chips/ports ({d.VAddr} {d.Port} vs {vs} {ps}) -- the table holds one; keeping {vs} {ps}.");
-                d.VAddr = vs; d.Port = ps;
-                if (c == 'C') d.BitCw = bit; else d.BitCcw = bit;
+                // Builds on a stored half (e.g. CW done before a restart). CW and
+                // CCW may be on different chips.
+                var d = panel.SvbSwitches.TryGetValue(SystemConfigJson.Dreieskive, out var e) ? e : new SvbSwitchEntry();
+                if (c == 'C') d.PinCw = pin; else d.PinCcw = pin;
                 found[SystemConfigJson.Dreieskive] = d;
             }
             else if (c == 'G')
             {
-                found[SystemConfigJson.AskGreen] = new SvbSwitchEntry { VAddr = vs, Port = ps, Bit = bit };
+                found[SystemConfigJson.AskGreen] = new SvbSwitchEntry { Pin = pin };
             }
             foreach (var (key, entry) in found) { panel.SvbSwitches[key] = entry; cleared.Remove(key); }
             // Let a released button / the operator's hand settle before the next baseline.

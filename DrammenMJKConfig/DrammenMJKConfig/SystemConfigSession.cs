@@ -6,13 +6,13 @@ namespace DrammenMJKConfig;
 // the scans and explicitly via this session's Upload/Download actions.
 sealed class SystemConfigSession(IArduinoDevice arduino)
 {
-    public const string DefaultPath = "SystemConfig.json";
+    public const string DefaultPath = SystemConfigStore.DefaultPath;
 
     public void Run()
     {
         Console.WriteLine();
         Console.WriteLine("--- System Config Backup (SystemConfig.json) ---");
-        Console.WriteLine("Discovered switch wiring, dreieskive, status LED, fade config.");
+        Console.WriteLine("Discovered switch wiring, panel inputs and LEDs, dreieskive, status LEDs, signals, track detection.");
 
         new Menu(
             [
@@ -26,7 +26,7 @@ sealed class SystemConfigSession(IArduinoDevice arduino)
     public static SystemConfigFile LoadOrNew(string path = DefaultPath) =>
         File.Exists(path)
             ? SystemConfigJson.Load(path)
-            : new SystemConfigFile { Site = "Fossli", Svb = BoardConfig.Svb.Name };
+            : new SystemConfigFile { Site = BoardConfig.SvbName, Svb = BoardConfig.SvbName };
 
     static string PromptPath()
     {

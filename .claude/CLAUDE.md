@@ -36,3 +36,22 @@ Markdown file per topic, named `<topic>.chatlog.md` (e.g.
 `chatlogs/stillverk.chatlog.md`, `chatlogs/mcp23017-i2c-bus.chatlog.md`).
 Read the relevant one before working on that topic, and write new chatlogs
 there with the `.md` extension.
+
+## Rules for switch motors and feedback (site owner)
+
+- **Never assume where a switch is, or that it works both ways.** It may
+  have just been mounted, sit between its end positions, or fail in one
+  direction. Anything that drives a motor and reads its feedback (Motor
+  Scan, tests, runtime) must handle that:
+  - a move counts when **one** feedback contact closes -- don't require the
+    other contact to open as well;
+  - a retry drives the other way;
+  - a switch that only works one way can still be stored with the one
+    contact found (the other stays unset).
+- **Feedback contacts are pulled up and close to ground.** Closed = low.
+  The Rett contact closes at Rett, the Avvik contact at Avvik: Rett pin low
+  + Avvik pin high = RETT, high + low = AVVIK, both high = between, both
+  low = fault.
+- **Don't assume the rest of the system works in order to test one part.**
+  A scan or test of one board reads only that board's chips, and uses only
+  the chips that answer (cable faults happen); report the missing ones.

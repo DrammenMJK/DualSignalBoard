@@ -5,187 +5,122 @@ public class BoardConfigTests
     [SetUp]
     public void Setup() => TestBoardsFixture.Apply();
 
+    static BoardsFile OneBoard(BoardDeclaration board, string addressMode = "test") =>
+        new() { AddressMode = addressMode, Svb = new SvbDeclaration { Name = "Fossli", Number = 1 }, Boards = [board] };
+
     [Test]
     public void AllSwitchSlots_AssignsSlotsInDeclarationOrder()
     {
         var slots = BoardConfig.AllSwitchSlots().ToList();
 
-        Assert.That(slots.Select(s => s.Label), Is.EqualTo(new[] { "1", "3", "5/6", "7", "101", "2", "4" }));
+        Assert.That(slots.Select(s => s.Switch.Label), Is.EqualTo(new[] { "1", "3", "5/6", "7", "101", "2", "4" }));
         Assert.That(slots.Select(s => s.Slot), Is.EqualTo(new[] { 0, 1, 2, 3, 4, 5, 6 }));
     }
 
     [Test]
-    public void AllSwitchSlots_MotorBitsAreSequentialFromScbsMotorBitFirst()
+    public void AllSwitchSlots_MotorsAreTheDeclaredPinsOnEachBoardsOwnChip()
     {
-        var slots = BoardConfig.AllSwitchSlots().ToList();
+        var motors = BoardConfig.AllSwitchSlots().Select(s => s.Switch.Motor.ToString()).ToList();
 
-        // Hoyre's bits 0-3, then Venstre's own 0-2 -- independent per-chip
-        // numbering, not continuing from Hoyre's.
-        Assert.That(slots.Select(s => s.MotorBit), Is.EqualTo(new[] { 0, 1, 2, 3, 0, 1, 2 }));
+        Assert.That(motors, Is.EqualTo(new[] { "0x20:B0", "0x20:B1", "0x20:B2", "0x20:B3", "0x21:B0", "0x21:B1", "0x21:B2" }));
     }
 
     [TestCase("1", 0)]
-    [TestCase("3", 1)]
-    [TestCase("5/6", 2)]
     [TestCase("7", 3)]
     [TestCase("101", 4)]
-    [TestCase("2", 5)]
     [TestCase("4", 6)]
     public void TryFindSlotByLabel_KnownLabel_ReturnsExpectedSlot(string label, int expectedSlot)
     {
-        bool found = BoardConfig.TryFindSlotByLabel(label, out int slot);
-
-        Assert.That(found, Is.True);
+        Assert.That(BoardConfig.TryFindSlotByLabel(label, out int slot), Is.True);
         Assert.That(slot, Is.EqualTo(expectedSlot));
     }
 
     [Test]
     public void TryFindSlotByLabel_UnknownLabel_ReturnsFalse()
     {
-        bool found = BoardConfig.TryFindSlotByLabel("does-not-exist", out int slot);
-
-        Assert.That(found, Is.False);
+        Assert.That(BoardConfig.TryFindSlotByLabel("does-not-exist", out int slot), Is.False);
         Assert.That(slot, Is.EqualTo(-1));
     }
 
     [Test]
-    public void Svb_HasHoyreAndVenstre()
+    public void Boards_KeepDeclarationOrderAsTheirIndex()
     {
-        Assert.That(BoardConfig.Svb.Scbs, Has.Count.EqualTo(2));
-        Assert.That(BoardConfig.Svb.Scbs[0].Name, Does.Contain("Hoyre"));
-        Assert.That(BoardConfig.Svb.Scbs[1].Name, Does.Contain("Venstre"));
+        Assert.That(BoardConfig.Boards.Select(b => (b.Name, b.Index)),
+            Is.EqualTo(new[] { ("Fossli Motors Hoyre", 0), ("Fossli Motors Venstre", 1) }));
     }
 
     [Test]
-    public void Hoyre_HasADreieskive_VenstreDoesNot()
+    public void Hoyre_DeclaresDreieskiveAndStatusLedAsPins()
     {
-        // Exactly one dreieskive for the whole site, owned by Fossli Motors Hoyre.
-        Assert.That(BoardConfig.Svb.Scbs[0].DreieskivePins, Is.Not.Null);
-        Assert.That(BoardConfig.Svb.Scbs[1].DreieskivePins, Is.Null);
+        var hoyre = BoardConfig.Boards[0];
+
+        Assert.That(hoyre.Dreieskive, Is.EqualTo((new Pin(0x20, 12), new Pin(0x20, 13))));
+        Assert.That(hoyre.StatusLed, Is.EqualTo(new Pin(0x20, 15)));
+        Assert.That(BoardConfig.Boards[1].Dreieskive, Is.Null);
     }
 
     [Test]
-    public void Load_ResolvesVirtualAddressAsBusZeroInTestMode_IgnoringDeclaredProductionBus()
+    public void ProdAddressMode_UsesDeclaredBus()
     {
-        // Both boards are declared with production bus 2, but addressMode
-        // "test" (TestBoardsFixture's default) must ignore that and resolve
-        // as bus 0 -- matches the physical bench reality of one board wired
-        // up at a time, no I2C mux built yet.
-        Assert.That(BoardConfig.Svb.Scbs[0].VirtualAddress, Is.EqualTo((byte)0x20));
-        Assert.That(BoardConfig.Svb.Scbs[1].VirtualAddress, Is.EqualTo((byte)0x21));
+        BoardConfig.ApplyBoardsFile(OneBoard(new BoardDeclaration { Name = "X", Bus = 2, Chips = ["0x20"], StatusLed = "A1" }, "prod"));
+
+        Assert.That(BoardConfig.Boards[0].VAddrs, Is.EqualTo(new byte[] { 0x40 }));
+        Assert.That(BoardConfig.Boards[0].StatusLed, Is.EqualTo(new Pin(0x40, 1)));
     }
 
     [Test]
-    public void ApplyBoardsFile_ProdAddressMode_UsesDeclaredBus()
+    public void TwoPinMotorOnPortA_ResolvesBothPins()
     {
-        var file = new BoardsFile
+        BoardConfig.ApplyBoardsFile(OneBoard(new BoardDeclaration
         {
-            AddressMode = "prod",
-            Svb = new SvbDeclaration { Name = "Fossli", Number = 1 },
-            Boards = [new BoardDeclaration { Name = "Test Board", Category = "SCB", Bus = 2, Chips = ["0x20"] }],
-        };
+            Name = "Vallekilen Motors", Bus = 1, Chips = ["0x22"], Switches = ["V1/4"], Motors = ["A0+A1"],
+        }, "prod"));
 
-        BoardConfig.ApplyBoardsFile(file);
-
-        // vaddr = bus*0x10 + realAddr = 2*0x10 + 0x20 = 0x40
-        Assert.That(BoardConfig.Svb.Scbs[0].VirtualAddress, Is.EqualTo((byte)0x40));
+        var motor = BoardConfig.Boards[0].Switches[0].Motor!.Value;
+        Assert.That((motor.Pin1, motor.Pin2), Is.EqualTo((new Pin(0x32, 0), (Pin?)new Pin(0x32, 1))));
     }
 
     [Test]
-    public void ApplyBoardsFile_MultiChipBoard_ListsAllVirtualAddresses()
+    public void PinOnTheBoardsSecondChip_UsesThatChipsVAddr()
     {
-        var file = new BoardsFile
+        BoardConfig.ApplyBoardsFile(OneBoard(new BoardDeclaration
         {
-            AddressMode = "test",
-            Svb = new SvbDeclaration { Name = "Fossli", Number = 1 },
-            Boards = [new BoardDeclaration { Name = "Havna Motors", Category = "SCB", Bus = 1, Chips = ["0x20", "0x21"] }],
-        };
+            Name = "Havna Motors", Bus = 1, Chips = ["0x20", "0x21"], Switches = ["H2"], Motors = ["0x21:B3"],
+        }, "prod"));
 
-        BoardConfig.ApplyBoardsFile(file);
-
-        Assert.That(BoardConfig.Svb.Scbs[0].VirtualAddresses, Is.EqualTo(new byte[] { 0x20, 0x21 }));
+        Assert.That(BoardConfig.Boards[0].Switches[0].Motor!.Value.Pin1, Is.EqualTo(new Pin(0x31, 11)));
     }
 
     [Test]
-    public void ApplyBoardsFile_SvbOnlyCategory_ExcludedFromScbsButListedAsPanelBoard()
+    public void SwitchesWithoutMotors_AreListedWithNoMotor()
     {
-        var file = new BoardsFile
-        {
-            AddressMode = "test",
-            Svb = new SvbDeclaration { Name = "Fossli", Number = 1 },
-            Boards =
-            [
-                new BoardDeclaration { Name = "An SCB", Category = "SCB", Chips = ["0x20"] },
-                new BoardDeclaration { Name = "A Panel", Category = "SVB", Chips = ["0x22"] },
-            ],
-        };
+        BoardConfig.ApplyBoardsFile(OneBoard(new BoardDeclaration { Name = "Sidespor Motors", Chips = ["0x24"], Switches = ["H102"] }));
 
-        BoardConfig.ApplyBoardsFile(file);
-
-        Assert.That(BoardConfig.Svb.Scbs.Select(s => s.Name), Is.EqualTo(new[] { "An SCB" }));
-        Assert.That(BoardConfig.PanelBoards.Select(b => b.Name), Is.EqualTo(new[] { "A Panel" }));
+        Assert.That(BoardConfig.Boards[0].Switches[0].Motor, Is.Null);
+        Assert.That(BoardConfig.MotorBoards, Is.Empty);
     }
 
     [Test]
-    public void MotorBitFor_ExplicitMotorBitsDeclared_UsesThemDirectly_NotMotorBitFirst()
+    public void DeclaredOutputs_CoverEveryDeclaredOutputDevice()
     {
-        // Fossli Venstre's real layout: motors and signal lamps are
-        // interleaved on Port B (motors 1,3,5; signals 0,2,4) -- a single
-        // "first" value can't represent that, so an explicit list overrides
-        // it. Regression coverage for the bug this caused: firing "motor bit
-        // 0" (wrongly assumed consecutive from 0) lit a signal lamp instead
-        // of moving anything, because bit 0 is actually a signal bit here.
-        var file = new BoardsFile
+        BoardConfig.ApplyBoardsFile(OneBoard(new BoardDeclaration
         {
-            AddressMode = "test",
-            Svb = new SvbDeclaration { Name = "Fossli", Number = 1 },
-            Boards =
-            [
-                new BoardDeclaration
-                {
-                    Name = "Fossli Motors Venstre", Category = "SCB", Chips = ["0x21"],
-                    MotorBitFirst = 0, // deliberately present and wrong, to prove MotorBits wins
-                    MotorBits = [1, 3, 5],
-                    Switches = ["101", "2", "4"],
-                },
-            ],
-        };
+            Name = "X", Chips = ["0x22"], Switches = ["V1/4"], Motors = ["A0+A1"], Signal = ["A2", "A3", "A4"], Panel = true,
+        }));
 
-        BoardConfig.ApplyBoardsFile(file);
-
-        var scb = BoardConfig.Svb.Scbs[0];
-        Assert.That(scb.MotorBitFor(0), Is.EqualTo(1));
-        Assert.That(scb.MotorBitFor(1), Is.EqualTo(3));
-        Assert.That(scb.MotorBitFor(2), Is.EqualTo(5));
-        Assert.That(BoardConfig.AllSwitchSlots().Select(s => s.MotorBit), Is.EqualTo(new[] { 1, 3, 5 }));
+        Assert.That(BoardConfig.Boards[0].DeclaredOutputs.Select(p => p.Name), Is.EquivalentTo(new[] { "A0", "A1", "A2", "A3", "A4" }));
+        Assert.That(BoardConfig.PanelBoards.Single().Name, Is.EqualTo("X"));
     }
 
     [Test]
-    public void MotorBitFor_NoExplicitMotorBits_FallsBackToMotorBitFirstPlusIndex()
-    {
-        var file = new BoardsFile
-        {
-            AddressMode = "test",
-            Svb = new SvbDeclaration { Name = "Fossli", Number = 1 },
-            Boards = [new BoardDeclaration { Name = "Fossli Motors Hoyre", Category = "SCB", Chips = ["0x20"], MotorBitFirst = 0, Switches = ["1", "3", "5/6", "7"] }],
-        };
-
-        BoardConfig.ApplyBoardsFile(file);
-
-        var scb = BoardConfig.Svb.Scbs[0];
-        Assert.That(scb.MotorBitFor(0), Is.EqualTo(0));
-        Assert.That(scb.MotorBitFor(3), Is.EqualTo(3));
-    }
-
-    [Test]
-    public void ApplyBoardsFile_SameLabelOnTwoScbs_IsRejected()
+    public void SameLabelOnTwoBoards_IsRejected()
     {
         var file = new BoardsFile
         {
             Boards =
             [
-                new BoardDeclaration { Name = "Fossli Motors Hoyre", Category = "SCB", Chips = ["0x20"], Switches = ["1", "3"] },
-                new BoardDeclaration { Name = "Havna Motors", Category = "SCB", Chips = ["0x20"], Switches = ["1", "2"] },
+                new BoardDeclaration { Name = "Fossli Motors Hoyre", Chips = ["0x20"], Switches = ["1", "3"] },
+                new BoardDeclaration { Name = "Havna Motors", Chips = ["0x20"], Switches = ["1", "2"] },
             ],
         };
 
@@ -195,22 +130,43 @@ public class BoardConfigTests
 
     static IEnumerable<TestCaseData> InvalidBoards()
     {
-        yield return new TestCaseData(new BoardDeclaration { Name = "X", Category = "SBC", Chips = ["0x20"] })
-            .SetName("Category typo");
-        yield return new TestCaseData(new BoardDeclaration { Name = "X", Chips = ["0x20"], Switches = ["1", "2"], MotorBits = [1] })
-            .SetName("motorBits shorter than switches");
-        yield return new TestCaseData(new BoardDeclaration { Name = "X", Chips = ["0x20"], SignalBits = [0, 2] })
-            .SetName("signalBits not 3");
-        yield return new TestCaseData(new BoardDeclaration { Name = "X", Chips = ["0x20"], InverterEnable = new InverterEnableDeclaration { Port = "" } })
-            .SetName("inverterEnable port empty");
+        yield return new TestCaseData(new BoardDeclaration { Name = "X", Chips = ["0x20"], Switches = ["1", "2"], Motors = ["B1"] })
+            .SetName("motors shorter than switches");
+        yield return new TestCaseData(new BoardDeclaration { Name = "X", Chips = ["0x20"], Signal = ["B0", "B2"] })
+            .SetName("signal not 3 pins");
+        yield return new TestCaseData(new BoardDeclaration { Name = "X", Chips = ["0x20"], Dreieskive = ["B4"] })
+            .SetName("dreieskive not 2 pins");
+        yield return new TestCaseData(new BoardDeclaration { Name = "X", Chips = ["0x20"], StatusLed = "C1" })
+            .SetName("pin name typo");
+        yield return new TestCaseData(new BoardDeclaration { Name = "X", Chips = ["0x20"], StatusLed = "0x27:B1" })
+            .SetName("pin on a chip the board doesn't have");
+        yield return new TestCaseData(new BoardDeclaration { Name = "X", StatusLed = "B1" })
+            .SetName("pin on a board without chips");
+        yield return new TestCaseData(new BoardDeclaration { Name = "X", Chips = ["0x20"], Switches = ["1"], Motors = ["A0+A0"] })
+            .SetName("two-pin motor using one pin twice");
+        yield return new TestCaseData(new BoardDeclaration { Name = "X", Chips = ["0x20"], Switches = ["1"], Motors = ["A0+0x21:A1"] })
+            .SetName("two-pin motor across chips");
+        yield return new TestCaseData(new BoardDeclaration
+            {
+                Name = "X", Chips = ["0x20"],
+                Unknown = new() { ["category"] = System.Text.Json.JsonDocument.Parse("\"SCB\"").RootElement },
+            })
+            .SetName("key from the old schema");
     }
 
     [TestCaseSource(nameof(InvalidBoards))]
-    public void ApplyBoardsFile_InvalidBoard_IsRejectedNamingTheBoard(object board) // object: BoardDeclaration is internal
+    public void InvalidBoard_IsRejectedNamingTheBoard(object board) // object: BoardDeclaration is internal
     {
-        var file = new BoardsFile { Boards = [(BoardDeclaration)board] };
-
-        var ex = Assert.Throws<InvalidOperationException>(() => BoardConfig.ApplyBoardsFile(file));
+        var ex = Assert.Throws<InvalidOperationException>(() => BoardConfig.ApplyBoardsFile(OneBoard((BoardDeclaration)board)));
         Assert.That(ex!.Message, Does.Contain("board 'X'"));
+    }
+
+    [Test]
+    public void Load_TheRepositorysBoardsJson_Loads()
+    {
+        string path = Path.Combine(ConfigFolder.Find(AppContext.BaseDirectory)!, "boards.json");
+
+        Assert.DoesNotThrow(() => BoardConfig.Load(path));
+        Assert.That(BoardConfig.BoardNamed("Vallekilen Motors")!.Switches[0].Motor.ToString(), Is.EqualTo("0x32:A0+A1"));
     }
 }

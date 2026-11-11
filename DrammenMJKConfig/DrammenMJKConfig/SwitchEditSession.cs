@@ -2,11 +2,10 @@ namespace DrammenMJKConfig;
 
 // Post-scan corrections for human error: the operator judged R/A wrong, or
 // misidentified which physical switch moved and gave it the wrong label.
-// Re-running the whole physical Motor Scan just to fix a labeling mistake
-// is wasteful -- these edit EEPROM (source of truth) and SystemConfig.json
-// (its mirror) directly, no motor movement involved. The mirror is only
-// updated once every EEPROM read and write has succeeded.
-sealed class SwitchEditSession(IArduinoDevice arduino, SwitchTable switchTable)
+// These edit EEPROM (source of truth) and SystemConfig.json (its mirror)
+// directly, no motor movement involved. The mirror is only updated once the
+// board has accepted the change.
+sealed class SwitchEditSession(SystemConfigStore store, SwitchTable switchTable)
 {
     public void Run()
     {
@@ -37,38 +36,17 @@ sealed class SwitchEditSession(IArduinoDevice arduino, SwitchTable switchTable)
         return false;
     }
 
-    SwitchSlotData? Read(int slot)
-    {
-        var d = SwitchSlotData.Read(arduino, slot);
-        if (d == null) Console.WriteLine("  EEPROM read failed -- nothing changed. Check the connection and retry.");
-        return d;
-    }
-
-    bool Write(SwitchSlotData d, int slot, string label)
-    {
-        if (d.Write(arduino, slot)) return true;
-        Console.WriteLine($"  EEPROM write failed for {label} -- the slot may be half-written and SystemConfig.json was NOT updated. Check the table and retry.");
-        return false;
-    }
-
     void SwapPolarity()
     {
         Console.WriteLine();
         if (!TryPromptLabel("Label", out string label, out int slot)) return;
+        if (store.Download() is not { } onBoard) return;
+        if (onBoard.Switches.GetValueOrDefault(label) is not { IsConfigured: true } e) { Console.WriteLine("  Not configured yet."); return; }
 
-        if (Read(slot) is not { } d) return;
-        if (!d.IsConfigured) { Console.WriteLine("  Not configured yet."); return; }
+        var swapped = new SwitchEntry { Motor = e.Motor, Polarity = e.Polarity == 0 ? 1 : 0, Rett = e.Avvik, Avvik = e.Rett };
+        if (!store.Store([SystemConfigJson.SwitchLine(slot, swapped)], file => file.Switches[label] = swapped)) return;
 
-        byte newPol = (byte)(d.Polarity == 0 ? 1 : 0);
-        var swapped = d with { Polarity = newPol, FeedbackRett = d.FeedbackAvvik, FeedbackAvvik = d.FeedbackRett };
-        if (!Write(swapped, slot, label)) return;
-
-        var file = SystemConfigSession.LoadOrNew();
-        swapped.ApplyTo(file, label);
-        SystemConfigJson.Save(file, SystemConfigSession.DefaultPath);
-
-        Console.WriteLine($"  {label}: polarity {d.Polarity} -> {newPol}, " +
-                           $"Rett/Avvik {d.FeedbackRett}/{d.FeedbackAvvik} -> {swapped.FeedbackRett}/{swapped.FeedbackAvvik}.");
+        Console.WriteLine($"  {label}: polarity {e.Polarity} -> {swapped.Polarity}, Rett/Avvik {e.Rett}/{e.Avvik} -> {swapped.Rett}/{swapped.Avvik}.");
         switchTable.Print();
     }
 
@@ -78,16 +56,24 @@ sealed class SwitchEditSession(IArduinoDevice arduino, SwitchTable switchTable)
         if (!TryPromptLabel("First label", out string labelA, out int slotA)) return;
         if (!TryPromptLabel("Second label", out string labelB, out int slotB)) return;
         if (labelA == labelB) { Console.WriteLine("  Same label twice -- nothing to do."); return; }
+        if (store.Download() is not { } onBoard) return;
 
-        if (Read(slotA) is not { } dataA || Read(slotB) is not { } dataB) return;
-        if (!Write(dataB, slotA, labelA) || !Write(dataA, slotB, labelB)) return;
-
-        var file = SystemConfigSession.LoadOrNew();
-        dataB.ApplyTo(file, labelA);
-        dataA.ApplyTo(file, labelB);
-        SystemConfigJson.Save(file, SystemConfigSession.DefaultPath);
+        var a = onBoard.Switches.GetValueOrDefault(labelA) ?? new SwitchEntry();
+        var b = onBoard.Switches.GetValueOrDefault(labelB) ?? new SwitchEntry();
+        bool ok = store.Store([SystemConfigJson.SwitchLine(slotA, b), SystemConfigJson.SwitchLine(slotB, a)], file =>
+        {
+            Put(file, labelA, b);
+            Put(file, labelB, a);
+        });
+        if (!ok) return;
 
         Console.WriteLine($"  Swapped {labelA} <-> {labelB}.");
         switchTable.Print();
+    }
+
+    static void Put(SystemConfigFile file, string label, SwitchEntry entry)
+    {
+        if (entry.IsConfigured) file.Switches[label] = entry;
+        else file.Switches.Remove(label);
     }
 }

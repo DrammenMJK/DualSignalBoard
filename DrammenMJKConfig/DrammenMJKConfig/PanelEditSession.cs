@@ -13,7 +13,7 @@ sealed class PanelEditSession(PanelScanSession panelScan)
     public void Run()
     {
         Console.WriteLine();
-        Console.WriteLine("--- Edit panel config (SVB inputs and LEDs) ---");
+        Console.WriteLine("--- Edit panel config (panel inputs and LEDs) ---");
         Show();
 
         new Menu(
@@ -63,7 +63,7 @@ sealed class PanelEditSession(PanelScanSession panelScan)
         for (int i = 0; i < panel.PanelLeds.Count; i++)
         {
             var l = panel.PanelLeds[i];
-            Console.WriteLine($"    {i + 1,2}  {l.VAddr} {l.Port}{l.Bit}  {l.Target,-7} {l.Role}");
+            Console.WriteLine($"    {i + 1,2}  {l.Pin}  {l.Target,-7} {l.Role}");
         }
         Console.WriteLine();
     }
@@ -105,8 +105,8 @@ sealed class PanelEditSession(PanelScanSession panelScan)
     static List<string>? SwapDreieskive(SystemConfigFile panel)
     {
         if (!panel.SvbSwitches.TryGetValue(SystemConfigJson.Dreieskive, out var d)) { Console.WriteLine("  Dreieskive input not configured."); return null; }
-        (d.BitCw, d.BitCcw) = (d.BitCcw, d.BitCw);
-        Console.WriteLine($"  Dreieskive: CW=bit{d.BitCw?.ToString() ?? "?"}  CCW=bit{d.BitCcw?.ToString() ?? "?"}.");
+        (d.PinCw, d.PinCcw) = (d.PinCcw, d.PinCw);
+        Console.WriteLine($"  Dreieskive: CW={d.PinCw?.ToString() ?? "?"}  CCW={d.PinCcw?.ToString() ?? "?"}.");
         return InputLines(panel, SystemConfigJson.Dreieskive);
     }
 
@@ -118,7 +118,7 @@ sealed class PanelEditSession(PanelScanSession panelScan)
         if (!int.TryParse(Console.ReadLine()?.Trim(), out int n) || n < 1 || n > panel.PanelLeds.Count) { Console.WriteLine("  Cancelled."); return null; }
 
         var led = panel.PanelLeds[n - 1];
-        Console.WriteLine($"  {led.VAddr} {led.Port}{led.Bit} is now {led.Target} {led.Role}.");
+        Console.WriteLine($"  {led.Pin} is now {led.Target} {led.Role}.");
         if (!PanelScanSession.AskLedTarget(out string? target, out string? role)) return null;
         int index = led.Index ?? n - 1;
         if (target != null)
