@@ -34,7 +34,7 @@ under the repo root, found from the `.git` folder -- wherever the clone is and
 wherever the tool is started from. Nothing is copied to `bin`.
 
 ```txt
-C = Config mode    O = Operate    S = Status    Q = Quit
+C = Config mode    O = Operate    S = Status    R = Runtime    Q = Quit
 ```
 
 ---

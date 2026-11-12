@@ -20,7 +20,13 @@
   "statusLeds": {},
   "svbSwitches": {},
   "panelLeds": [],
-  "signals": {},
+  "signals": {
+    "Vallekilen Motors": {
+      "red": "0x32:A3",
+      "green1": "0x32:A4",
+      "green2": "0x32:A2"
+    }
+  },
   "trackDetection": {},
   "inverterEnables": {}
 }

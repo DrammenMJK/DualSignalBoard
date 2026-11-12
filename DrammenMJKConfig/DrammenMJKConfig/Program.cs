@@ -75,6 +75,7 @@ var benchTest = new BenchTestSession(arduino);
 var dreieskive = new DreieskiveSession(io, store);
 var command = new CommandSession(arduino, io, store, dreieskive);
 var status = new StatusSession(arduino, io, switchTable);
+var runtime = new RuntimeSession(arduino, store);
 
 // The firmware only reports an EEPROM layout mismatch; the user decides here.
 config.CheckLayout();
@@ -137,6 +138,7 @@ new Menu(
         ('C', "Config mode", RunConfig),
         ('O', "Operate — drive motors, signals, status lights", command.Run),
         ('S', "Status — EEPROM summary", status.Run),
+        ('R', "Runtime — run the panel loop while connected, watch the switches", runtime.Run),
     ],
     quitOption: ('Q', "Quit")
 ).Run();
