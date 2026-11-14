@@ -122,6 +122,18 @@ sealed class ArduinoDevice : IArduinoDevice
         return -1;
     }
 
+    // Mux presence check (MUX). The firmware ignores the mux's ACK when it
+    // selects a bus, so this is the only way to tell whether one is fitted.
+    // Raw reply: "ACK <ctrl>" (control byte = channel bits last selected),
+    // "NACK <code>" (2 = nothing at 0x70, 5 = bus timeout), or "ERR ..."
+    // in test mode. Null on no response.
+    public string? MuxCheck() => Ask("MUX");
+
+    // Writes the mux control byte (bit n = channel n, 0 = none), so I2CD
+    // measures that bus segment. Holds until the next MCP access, which
+    // selects its own bus.
+    public bool MuxSelect(byte ctrl) => Ask($"MUX {ctrl:X2}") == "OK";
+
     // SDA/SCL bus diagnostic (I2CD). The firmware briefly detaches the TWI
     // peripheral and samples both lines as plain GPIO over ~1s per phase --
     // first with the AVR's internal pull-up enabled, then with it disabled

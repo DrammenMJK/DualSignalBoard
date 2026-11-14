@@ -18,6 +18,8 @@ interface IArduinoDevice
     int McpReadPort(byte vaddr, char port);
     int McpReadRegister(byte vaddr, byte reg);
     ArduinoDevice.I2cDiagResult? I2CDiagnostic();
+    string? MuxCheck();
+    bool MuxSelect(byte ctrl);
     bool McpSetBit(byte vaddr, char port, int bit, bool val);
 
     // Pin layer: all 16 pins of a chip (bit 0 = A0, -1 on error), and a

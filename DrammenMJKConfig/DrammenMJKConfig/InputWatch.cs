@@ -53,21 +53,92 @@ sealed class InputWatch(PinIo io, IReadOnlyDictionary<byte, ushort> inputMasks)
     // a motor leaving its start position opens one contact seconds before it
     // closes the other, and a motor that starts between its ends opens none.
     // `Closed` = every changed input now low. Null on timeout.
-    public (Dictionary<byte, int> Now, List<Pin> Closed)? WaitForContact(IReadOnlyDictionary<byte, int> baseline, int timeoutMs)
+    public (Dictionary<byte, int> Now, List<Pin> Closed)? WaitForContact(IReadOnlyDictionary<byte, int> baseline, int timeoutMs) =>
+        WaitForContact(baseline, timeoutMs, out _);
+
+    // Same, plus what the inputs did during the wait -- for reporting a move
+    // that found no contact (or too many), so the wiring can be checked.
+    public (Dictionary<byte, int> Now, List<Pin> Closed)? WaitForContact(IReadOnlyDictionary<byte, int> baseline, int timeoutMs, out WaitTrace trace)
     {
         var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
-        Dictionary<byte, int>? last = null;
+        var everChanged = baseline.Keys.ToDictionary(v => v, _ => 0);
+        Dictionary<byte, int>? last = null, lastGood = null;
         while (DateTime.UtcNow < deadline)
         {
             var now = Snapshot();
+            if (now != null)
+            {
+                lastGood = now;
+                foreach (var (v, pins) in now) everChanged[v] |= (pins ^ baseline[v]) & inputMasks[v];
+            }
             if (now != null && last != null && now.All(kv => last[kv.Key] == kv.Value))
             {
                 var closed = Changes(baseline, now).Where(c => !c.High).Select(c => c.Pin).ToList();
-                if (closed.Count > 0) return (now, closed);
+                if (closed.Count > 0)
+                {
+                    trace = new WaitTrace(baseline, now, everChanged);
+                    return (now, closed);
+                }
             }
             last = now;
             Thread.Sleep(PollMs);
         }
+        trace = new WaitTrace(baseline, lastGood, everChanged);
         return null;
     }
+
+    // Start = the baseline; End = the last good read (null if none);
+    // EverChanged = per chip, input bits that differed from Start at any read.
+    public sealed record WaitTrace(IReadOnlyDictionary<byte, int> Start, IReadOnlyDictionary<byte, int>? End, IReadOnlyDictionary<byte, int> EverChanged);
+
+    // Human-readable report of a trace: each chip's inputs at the start and
+    // end (L = closed to ground, H = open, - = output, A0..A7 then B0..B7 as
+    // printed on the board), which inputs read closed, and every input that
+    // changed during the wait -- the clues for a wiring fault.
+    public List<string> Describe(WaitTrace t)
+    {
+        var lines = new List<string> { "Feedback inputs read (L = closed to ground, H = open, - = output; A0..A7 B0..B7):" };
+        foreach (var (v, mask) in inputMasks)
+        {
+            int start = t.Start[v];
+            int? end = t.End?[v];
+            string Levels(int pins, int from) => new(Enumerable.Range(from, 8)
+                .Select(i => (mask >> i & 1) == 0 ? '-' : (pins >> i & 1) != 0 ? 'H' : 'L').ToArray());
+            string Row(int pins) => $"A {Levels(pins, 0)}  B {Levels(pins, 8)}";
+            string Closed(int pins)
+            {
+                var low = Pins(v, mask & ~pins & 0xFFFF);
+                return low.Count == 0 ? "none closed" : $"closed: {string.Join(" ", low.Select(p => p.Name))}";
+            }
+
+            if (end == null || end == start)
+                lines.Add($"  0x{v:X2}  {Row(start)}   {Closed(start)}{(end == null ? "  (no read during the wait)" : "  (unchanged)")}");
+            else
+            {
+                lines.Add($"  0x{v:X2}  before: {Row(start)}   {Closed(start)}");
+                lines.Add($"        after:  {Row(end.Value)}   {Closed(end.Value)}");
+            }
+        }
+
+        var changed = inputMasks.Keys.SelectMany(v => Pins(v, t.EverChanged[v]).Select(p =>
+        {
+            bool wasHigh = p.IsHighIn(t.Start[v]), isHigh = t.End is { } e ? p.IsHighIn(e[v]) : wasHigh;
+            string what = wasHigh == isHigh
+                ? $"flickered ({(wasHigh ? "H, briefly L" : "L, briefly H")}) -- loose wire or bouncing contact?"
+                : isHigh ? "opened (L->H) -- left its contact, but nothing closed after it"
+                         : "closed (H->L)";
+            return $"  {p}: {what}";
+        })).ToList();
+        if (changed.Count == 0)
+            lines.Add("  No input changed during the wait -- the motor didn't move, or its contacts aren't wired to these inputs.");
+        else
+        {
+            lines.Add("  Changed during the wait:");
+            lines.AddRange(changed.Select(c => "  " + c));
+        }
+        return lines;
+    }
+
+    static List<Pin> Pins(byte vaddr, int bits) =>
+        Enumerable.Range(0, 16).Where(i => (bits >> i & 1) != 0).Select(i => new Pin(vaddr, i)).ToList();
 }

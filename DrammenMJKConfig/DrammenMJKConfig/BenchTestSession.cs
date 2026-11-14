@@ -17,7 +17,9 @@ sealed class BenchTestSession(IArduinoDevice arduino)
         new Menu(
             [
                 ('P', "Probe a chip (is it on the bus?)",   Probe),
-                ('W', "Sweep 0x20-0x27 (all MCP23017 addrs)", SweepAddresses),
+                ('W', "Sweep all buses (vaddr 0x20-0x57, every MCP23017 addr)", SweepAddresses),
+                ('M', "Check the I2C mux (is it at 0x70?)",   CheckMux),
+                ('X', "Check each bus through the mux (lines + chips, ~10s)", CheckBusesThroughMux),
                 ('R', "Read a port (continuous, prints on change)", ReadPort),
                 ('D', "Read/set a port's direction (IODIR)", SetDirection),
                 ('U', "Read/set a port's pull-ups (GPPU)",   SetPullup),
@@ -32,14 +34,22 @@ sealed class BenchTestSession(IArduinoDevice arduino)
         Console.WriteLine();
     }
 
-    static bool TryPromptByte(string label, out byte value)
+    // vaddr = 0x20 + bus*0x10 + (chip - 0x20): first hex digit 2-5 = bus 0-3,
+    // second digit 0-7 = chip 0x20-0x27 (the firmware's resolve_vaddr).
+    static bool IsVaddr(int v) => v is >= 0x20 and <= 0x57 && (v & 0x0F) <= 7;
+    static string DescribeVaddr(int v) => $"bus {(v >> 4) - 2}, chip 0x{0x20 | (v & 0x0F):X2}";
+
+    static bool TryPromptVaddr(out byte vaddr)
     {
-        Console.Write($"{label} (hex, e.g. 20): ");
+        Console.Write("Virtual address (hex: 1st digit 2-5 = bus 0-3, 2nd digit = chip 0-7; e.g. 32 = bus 1, chip 0x22): ");
         string? input = Console.ReadLine()?.Trim();
-        if (byte.TryParse(input, System.Globalization.NumberStyles.HexNumber, null, out value)) return true;
-        Console.WriteLine("  Not a valid hex byte.");
-        value = 0;
-        return false;
+        if (!byte.TryParse(input, System.Globalization.NumberStyles.HexNumber, null, out vaddr) || !IsVaddr(vaddr))
+        {
+            Console.WriteLine("  Not a virtual address -- must be 20-27, 30-37, 40-47 or 50-57.");
+            return false;
+        }
+        Console.WriteLine($"  = {DescribeVaddr(vaddr)}");
+        return true;
     }
 
     static bool TryPromptPort(out char port)
@@ -55,7 +65,7 @@ sealed class BenchTestSession(IArduinoDevice arduino)
     void Probe()
     {
         Console.WriteLine();
-        if (!TryPromptByte("Virtual address", out byte vaddr)) return;
+        if (!TryPromptVaddr(out byte vaddr)) return;
 
         int a = arduino.McpReadPort(vaddr, 'A');
         if (a < 0)
@@ -68,24 +78,55 @@ sealed class BenchTestSession(IArduinoDevice arduino)
         Console.WriteLine();
     }
 
+    // Every vaddr on every bus. Without a mux the bus digit is ignored and
+    // each chip answers on all four buses -- the note below says so.
     void SweepAddresses()
     {
         Console.WriteLine();
-        Console.WriteLine("Sweeping 0x20-0x27 (every address an MCP23017 can be strapped to)...");
+        Console.WriteLine($"Sweeping chips 0x20-0x27 on buses 0-{BusCount - 1} (vaddr 0x20-0x{0x27 + (BusCount - 1) * 0x10:X2})...");
 
-        var found = new List<byte>();
-        for (int addr = 0x20; addr <= 0x27; addr++)
+        var found = new List<string>();
+        for (int bus = 0; bus < BusCount; bus++)
         {
-            int v = arduino.McpReadPort((byte)addr, 'A');
-            bool ok = v >= 0;
-            Console.WriteLine(ok ? $"  0x{addr:X2}: FOUND (GPIOA=0x{v:X2})" : $"  0x{addr:X2}: no response");
-            if (ok) found.Add((byte)addr);
+            var onBus = new List<string>();
+            for (int addr = 0x20; addr <= 0x27; addr++)
+            {
+                int vaddr = addr + bus * 0x10;
+                int v = arduino.McpReadPort((byte)vaddr, 'A');
+                if (v < 0) continue;
+                onBus.Add($"0x{addr:X2} (vaddr 0x{vaddr:X2}, GPIOA=0x{v:X2})");
+                found.Add($"0x{vaddr:X2}");
+            }
+            Console.WriteLine(onBus.Count == 0 ? $"  Bus {bus}: none" : $"  Bus {bus}: {string.Join(", ", onBus)}");
         }
 
         Console.WriteLine();
         Console.WriteLine(found.Count == 0
-            ? "  Nothing responded on any address."
-            : $"  Found: {string.Join(", ", found.Select(a => $"0x{a:X2}"))}");
+            ? "  Nothing responded on any bus."
+            : $"  Found vaddrs: {string.Join(", ", found)}");
+        if (arduino.MuxCheck()?.StartsWith("ACK") != true)
+            Console.WriteLine("  Note: no mux answers at 0x70, so every bus is the same wire -- a chip shows up on all four.");
+        Console.WriteLine();
+    }
+
+    void CheckMux()
+    {
+        Console.WriteLine();
+        string? resp = arduino.MuxCheck();
+        string[] p = resp?.Split(' ') ?? [];
+        if (p is ["ACK", var ctrl])
+        {
+            string chans = byte.TryParse(ctrl, System.Globalization.NumberStyles.HexNumber, null, out byte c)
+                ? (c == 0 ? "none" : string.Join(", ", Enumerable.Range(0, 8).Where(i => (c >> i & 1) != 0)))
+                : "?";
+            Console.WriteLine($"  Mux at 0x70: FOUND (control byte 0x{ctrl}, channel(s) selected: {chans})");
+        }
+        else if (p is ["NACK", "5"])
+            Console.WriteLine("  Mux at 0x70: bus timeout -- SDA/SCL problem, not just a missing mux (try I).");
+        else if (p is ["NACK", _])
+            Console.WriteLine("  Mux at 0x70: no response -- no mux fitted, or not wired/powered.");
+        else
+            Console.WriteLine($"  No usable reply: {resp ?? "(none)"}");
         Console.WriteLine();
     }
 
@@ -107,65 +148,144 @@ sealed class BenchTestSession(IArduinoDevice arduino)
         if (r == null) { Console.WriteLine("  No response."); return; }
 
         Console.WriteLine();
-        Report("SDA", r.SdaHighWithPullup, r.SdaHighNoPullup, r.Samples, r.SdaMvPuMin, r.SdaMvPuMax, r.SdaMvNpMin, r.SdaMvNpMax,
-            r.SdaNpTransitions, r.SdaNpGapMinMs, r.SdaNpGapMaxMs);
-        Report("SCL", r.SclHighWithPullup, r.SclHighNoPullup, r.Samples, r.SclMvPuMin, r.SclMvPuMax, r.SclMvNpMin, r.SclMvNpMax,
-            r.SclNpTransitions, r.SclNpGapMinMs, r.SclNpGapMaxMs);
+        ReportLines(r);
         Console.WriteLine();
+    }
 
-        static string Classify(int hi, int n) => hi == n ? "high" : hi == 0 ? "low" : "floating";
-
-        // Only meaningful once the digital reads actually flip (np ==
-        // "floating"): a real 50Hz pickup crosses the logic threshold
-        // roughly every ~10ms fairly consistently, so narrow/clustered gaps
-        // near that spacing say "mains hum"; wide, scattered gaps say
-        // "intermittent mechanical contact" instead -- a different fault to
-        // chase (a loose connector making/breaking) than steady EMI pickup.
-        static string PeriodNote(int transitions, int gapMin, int gapMax, int n)
+    // The mux only has a channel-select register -- no status -- but it can
+    // isolate bus segments: with no channel selected I2CD sees only the
+    // Arduino->mux cable; with channel n selected it sees that plus bus n,
+    // so a fault that appears only then belongs to bus n. Each bus is then
+    // swept for chips (0x20-0x27 there). Reads only, nothing is driven.
+    void CheckBusesThroughMux()
+    {
+        Console.WriteLine();
+        string? resp = arduino.MuxCheck();
+        if (resp?.StartsWith("ACK") != true)
         {
-            if (transitions <= 1) return "";
-            double avgMs = (double)n / transitions;
-            bool consistent = gapMax <= gapMin * 3 || gapMax - gapMin <= 5;
-            bool mainsRange = avgMs is >= 5 and <= 15;
-            string kind = consistent && mainsRange
-                ? "PERIODIC, consistent with 50Hz mains hum on an open/floating wire"
-                : consistent
-                    ? "periodic but not at mains frequency -- check for a different noise source nearby"
-                    : "IRREGULAR -- more consistent with an intermittent/flaky mechanical connection than steady noise pickup";
-            return $"    -> {transitions} transitions, gaps {gapMin}-{gapMax}ms (avg ~{avgMs:F1}ms): {kind}.";
+            Console.WriteLine($"  Mux at 0x70 doesn't answer ({resp ?? "no reply"}) -- can't isolate buses.");
+            Console.WriteLine("  Use M for details, I for the lines, W for the chips.");
+            Console.WriteLine();
+            return;
         }
 
-        // Supplemental to the digital high/low counts. A digital "high" only
-        // means above the ~0.6*Vcc threshold, so: a weak/resistive
-        // connection reads a narrow band well below the ~4700-5100mV a
-        // healthy line shows; a wide min-max swing is the signature of a
-        // genuinely open/floating wire picking up mains hum, even across
-        // samples that all happened to read digitally high.
-        const int WeakMvThreshold = 4000;
-        const int NoisySpreadThreshold = 500;
+        Console.WriteLine("Mux found. Checking SDA/SCL per segment (~2s each), then chips per bus...");
+        var summary = new List<string>();
 
-        static void Report(string name, int hiPu, int hiNp, int n, int mvPuMin, int mvPuMax, int mvNpMin, int mvNpMax,
-            int npTransitions, int npGapMin, int npGapMax)
+        Console.WriteLine();
+        Console.WriteLine("Main bus (Arduino -> mux, no channel selected):");
+        bool mainOk = CheckSegment(0x00);
+        summary.Add($"  Main bus:  lines {(mainOk ? "OK" : "FAULT")}");
+
+        for (int bus = 0; bus < BusCount; bus++)
         {
-            string pu = Classify(hiPu, n), np = Classify(hiNp, n);
-            int spreadNp = mvNpMax - mvNpMin;
-            string verdict = (pu, np) switch
-            {
-                ("high", "high") when spreadNp >= NoisySpreadThreshold =>
-                    $"NOISY/FLOATING -- reads digitally high throughout, but swings {mvNpMin}-{mvNpMax}mV without the internal pull-up (mains-hum signature of an open/disconnected wire, not a real connection).",
-                ("high", "high") when mvNpMin < WeakMvThreshold =>
-                    $"WEAK -- steady but only {mvNpMin}-{mvNpMax}mV without the internal pull-up (expect ~4700-5100mV). Check the pull-up resistor / connector on this line.",
-                ("high", "high") => "OK -- an external pull-up is reaching this line.",
-                ("high", "low")  => "External pull-up MISSING -- only the AVR's internal pull-up held it high. Check the pull-up / connector on this line.",
-                ("high", "floating") => "Floating once the internal pull-up is removed -- no solid connection to a pull-up or ground. Likely a broken/loose wire.",
-                ("low", "low")   => "STUCK LOW -- shorted to GND (strong enough to beat even the internal pull-up).",
-                ("floating", _)  => "Unstable even WITH the internal pull-up on -- check for an intermittent short or marginal connection.",
-                _ => $"Inconsistent result (pu={pu}, no-pu={np}) -- re-run.",
-            };
-            Console.WriteLine($"  {name}: pull-up {hiPu}/{n} high ({mvPuMin}-{mvPuMax}mV), no pull-up {hiNp}/{n} high ({mvNpMin}-{mvNpMax}mV) -- {verdict}");
-            string period = PeriodNote(npTransitions, npGapMin, npGapMax, n);
-            if (period.Length > 0) Console.WriteLine(period);
+            Console.WriteLine();
+            Console.WriteLine($"Bus {bus} (mux channel {bus}, vaddr 0x{0x20 + bus * 0x10:X2}-0x{0x27 + bus * 0x10:X2}):");
+            bool linesOk = CheckSegment((byte)(1 << bus));
+
+            // MR selects this bus itself via the vaddr.
+            var found = new List<string>();
+            for (int addr = 0x20; addr <= 0x27; addr++)
+                if (arduino.McpReadPort((byte)(addr + bus * 0x10), 'A') >= 0) found.Add($"0x{addr:X2}");
+            Console.WriteLine(found.Count == 0 ? "  Chips: none answered" : $"  Chips: {string.Join(", ", found)}");
+
+            string lines = linesOk ? "OK" : mainOk ? "FAULT (on this bus)" : "FAULT (main bus already bad)";
+            summary.Add($"  Bus {bus}:     lines {lines}, chips {(found.Count == 0 ? "none" : string.Join(" ", found))}");
         }
+
+        // Leave no channel selected; a failure here means a bus is holding
+        // the lines and the mux needs its RESET pin or a power cycle.
+        bool released = arduino.MuxSelect(0x00);
+
+        Console.WriteLine();
+        Console.WriteLine("Summary:");
+        foreach (var s in summary) Console.WriteLine(s);
+        if (!released)
+            Console.WriteLine("  WARNING: couldn't deselect the mux afterwards -- a bus may be holding SDA/SCL. Reset/power-cycle the mux.");
+        Console.WriteLine();
+    }
+
+    // The address scheme (vaddr = 0x20 + bus*0x10 + chip) covers buses 0-3.
+    const int BusCount = 4;
+
+    // Selects one mux setting and runs I2CD on it. True if both lines are OK.
+    bool CheckSegment(byte ctrl)
+    {
+        if (!arduino.MuxSelect(ctrl))
+        {
+            Console.WriteLine($"  Couldn't select (MUX {ctrl:X2} not acknowledged) -- the bus may be stuck.");
+            return false;
+        }
+        var r = arduino.I2CDiagnostic();
+        if (r == null) { Console.WriteLine("  I2CD: no response."); return false; }
+        return ReportLines(r);
+    }
+
+    // Prints the SDA/SCL verdicts; true if both lines are OK.
+    static bool ReportLines(ArduinoDevice.I2cDiagResult r)
+    {
+        bool sda = Report("SDA", r.SdaHighWithPullup, r.SdaHighNoPullup, r.Samples, r.SdaMvPuMin, r.SdaMvPuMax, r.SdaMvNpMin, r.SdaMvNpMax,
+            r.SdaNpTransitions, r.SdaNpGapMinMs, r.SdaNpGapMaxMs);
+        bool scl = Report("SCL", r.SclHighWithPullup, r.SclHighNoPullup, r.Samples, r.SclMvPuMin, r.SclMvPuMax, r.SclMvNpMin, r.SclMvNpMax,
+            r.SclNpTransitions, r.SclNpGapMinMs, r.SclNpGapMaxMs);
+        return sda && scl;
+    }
+
+    static string Classify(int hi, int n) => hi == n ? "high" : hi == 0 ? "low" : "floating";
+
+    // Only meaningful once the digital reads actually flip (np ==
+    // "floating"): a real 50Hz pickup crosses the logic threshold
+    // roughly every ~10ms fairly consistently, so narrow/clustered gaps
+    // near that spacing say "mains hum"; wide, scattered gaps say
+    // "intermittent mechanical contact" instead -- a different fault to
+    // chase (a loose connector making/breaking) than steady EMI pickup.
+    static string PeriodNote(int transitions, int gapMin, int gapMax, int n)
+    {
+        if (transitions <= 1) return "";
+        double avgMs = (double)n / transitions;
+        bool consistent = gapMax <= gapMin * 3 || gapMax - gapMin <= 5;
+        bool mainsRange = avgMs is >= 5 and <= 15;
+        string kind = consistent && mainsRange
+            ? "PERIODIC, consistent with 50Hz mains hum on an open/floating wire"
+            : consistent
+                ? "periodic but not at mains frequency -- check for a different noise source nearby"
+                : "IRREGULAR -- more consistent with an intermittent/flaky mechanical connection than steady noise pickup";
+        return $"    -> {transitions} transitions, gaps {gapMin}-{gapMax}ms (avg ~{avgMs:F1}ms): {kind}.";
+    }
+
+    // Supplemental to the digital high/low counts. A digital "high" only
+    // means above the ~0.6*Vcc threshold, so: a weak/resistive
+    // connection reads a narrow band well below the ~4700-5100mV a
+    // healthy line shows; a wide min-max swing is the signature of a
+    // genuinely open/floating wire picking up mains hum, even across
+    // samples that all happened to read digitally high.
+    const int WeakMvThreshold = 4000;
+    const int NoisySpreadThreshold = 500;
+
+    // Prints one line's verdict; true if it is OK.
+    static bool Report(string name, int hiPu, int hiNp, int n, int mvPuMin, int mvPuMax, int mvNpMin, int mvNpMax,
+        int npTransitions, int npGapMin, int npGapMax)
+    {
+        string pu = Classify(hiPu, n), np = Classify(hiNp, n);
+        int spreadNp = mvNpMax - mvNpMin;
+        bool ok = pu == "high" && np == "high" && spreadNp < NoisySpreadThreshold && mvNpMin >= WeakMvThreshold;
+        string verdict = (pu, np) switch
+        {
+            ("high", "high") when spreadNp >= NoisySpreadThreshold =>
+                $"NOISY/FLOATING -- reads digitally high throughout, but swings {mvNpMin}-{mvNpMax}mV without the internal pull-up (mains-hum signature of an open/disconnected wire, not a real connection).",
+            ("high", "high") when mvNpMin < WeakMvThreshold =>
+                $"WEAK -- steady but only {mvNpMin}-{mvNpMax}mV without the internal pull-up (expect ~4700-5100mV). Check the pull-up resistor / connector on this line.",
+            ("high", "high") => "OK -- an external pull-up is reaching this line.",
+            ("high", "low")  => "External pull-up MISSING -- only the AVR's internal pull-up held it high. Check the pull-up / connector on this line.",
+            ("high", "floating") => "Floating once the internal pull-up is removed -- no solid connection to a pull-up or ground. Likely a broken/loose wire.",
+            ("low", "low")   => "STUCK LOW -- shorted to GND (strong enough to beat even the internal pull-up).",
+            ("floating", _)  => "Unstable even WITH the internal pull-up on -- check for an intermittent short or marginal connection.",
+            _ => $"Inconsistent result (pu={pu}, no-pu={np}) -- re-run.",
+        };
+        Console.WriteLine($"  {name}: pull-up {hiPu}/{n} high ({mvPuMin}-{mvPuMax}mV), no pull-up {hiNp}/{n} high ({mvNpMin}-{mvNpMax}mV) -- {verdict}");
+        string period = PeriodNote(npTransitions, npGapMin, npGapMax, n);
+        if (period.Length > 0) Console.WriteLine(period);
+        return ok;
     }
 
     void GenerateTraffic()
@@ -173,7 +293,7 @@ sealed class BenchTestSession(IArduinoDevice arduino)
         Console.WriteLine();
         Console.WriteLine("Every attempt clocks out address+R/W on SCL/SDA regardless of whether");
         Console.WriteLine("anything ACKs -- point a scope/logic analyzer at the bus before starting.");
-        if (!TryPromptByte("Virtual address", out byte vaddr)) return;
+        if (!TryPromptVaddr(out byte vaddr)) return;
         Console.Write("Duration in seconds [5]: ");
         string? input = Console.ReadLine()?.Trim();
         int seconds = int.TryParse(input, out int s) && s > 0 ? s : 5;
@@ -199,7 +319,7 @@ sealed class BenchTestSession(IArduinoDevice arduino)
         Console.WriteLine("Inverts the whole port's output latch once (0xFF<->0x00 per bit) --");
         Console.WriteLine("only bits actually configured as outputs will visibly change.");
         Console.WriteLine("Stays flipped until you run this again.");
-        if (!TryPromptByte("Virtual address", out byte vaddr)) return;
+        if (!TryPromptVaddr(out byte vaddr)) return;
         if (!TryPromptPort(out char port)) return;
 
         int current = arduino.McpReadPort(vaddr, port);
@@ -231,7 +351,7 @@ sealed class BenchTestSession(IArduinoDevice arduino)
     void ReadPort()
     {
         Console.WriteLine();
-        if (!TryPromptByte("Virtual address", out byte vaddr)) return;
+        if (!TryPromptVaddr(out byte vaddr)) return;
         if (!TryPromptPort(out char port)) return;
 
         Console.Write("Poll interval in ms [200]: ");
@@ -270,7 +390,7 @@ sealed class BenchTestSession(IArduinoDevice arduino)
         Func<bool, string> labels, Func<byte, char, byte, bool> write)
     {
         Console.WriteLine();
-        if (!TryPromptByte("Virtual address", out byte vaddr)) return;
+        if (!TryPromptVaddr(out byte vaddr)) return;
         if (!TryPromptPort(out char port)) return;
 
         int current = arduino.McpReadRegister(vaddr, regAddr(port));
@@ -302,7 +422,7 @@ sealed class BenchTestSession(IArduinoDevice arduino)
     void ToggleBit()
     {
         Console.WriteLine();
-        if (!TryPromptByte("Virtual address", out byte vaddr)) return;
+        if (!TryPromptVaddr(out byte vaddr)) return;
         if (!TryPromptPort(out char port)) return;
 
         Console.WriteLine($"  0x{vaddr:X2} port {port}:");

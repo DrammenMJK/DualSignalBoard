@@ -37,15 +37,15 @@ namespace DrammenMJKConfig
                 while (true)
                 {
                     Console.Write("> ");
-                    var key = Console.ReadKey(intercept: true);
+                    char key = ReadKey();
 
-                    if (key.Key == ConsoleKey.Escape)
+                    if (key == EscKey)
                     {
                         Console.WriteLine("Esc");
                         return;
                     }
 
-                    char cmd = char.ToUpperInvariant(key.KeyChar);
+                    char cmd = char.ToUpperInvariant(key);
 
                     if (_quitOption.HasValue && cmd == _quitOption.Value.Command)
                     {
@@ -62,6 +62,21 @@ namespace DrammenMJKConfig
                     }
                 }
             }
+        }
+
+        // Console.ReadKey throws on piped stdin, so a scripted run (e.g.
+        // `"C5XQQQ" | DrammenMJKConfig`) reads characters instead, skipping
+        // whitespace; end of input counts as Esc so every menu unwinds.
+        static char ReadKey()
+        {
+            if (!Console.IsInputRedirected)
+            {
+                var key = Console.ReadKey(intercept: true);
+                return key.Key == ConsoleKey.Escape ? EscKey : key.KeyChar;
+            }
+            int c;
+            do c = Console.In.Read(); while (c >= 0 && char.IsWhiteSpace((char)c));
+            return c < 0 ? EscKey : (char)c;
         }
     }
 }

@@ -156,12 +156,12 @@ sealed class ConfigSession(IArduinoDevice arduino, PinIo io, SystemConfigStore s
             bool fireState = !(motor.Level(motorChip) ?? false);
             if (!motor.Drive(io, fireState)) { Console.WriteLine("  I2C error driving the motor. Aborting scan."); return false; }
 
-            var moved = watch.WaitForContact(baseline, FeedbackTimeoutMs);
+            var moved = watch.WaitForContact(baseline, FeedbackTimeoutMs, out var movedTrace);
             if (moved is not { Closed: [var reached] })
             {
                 char c = Ask(moved == null
                     ? "  No feedback contact closed (timed out). Nothing installed here yet, or the switch is stuck in this direction."
-                    : $"  Anomaly: {string.Join(", ", moved.Value.Closed)} closed at once -- expected one contact.", canStore: false);
+                    : $"  Anomaly: {string.Join(", ", moved.Value.Closed)} closed at once -- expected one contact.", canStore: false, watch.Describe(movedTrace));
                 if (c == '1') continue;
                 return c != EscKey;
             }
@@ -177,7 +177,7 @@ sealed class ConfigSession(IArduinoDevice arduino, PinIo io, SystemConfigStore s
             // really reverses.
             Console.WriteLine("  Driving back to find the opposite position's contact...");
             motor.Drive(io, !fireState);
-            var back = watch.WaitForContact(moved.Value.Now, FeedbackTimeoutMs);
+            var back = watch.WaitForContact(moved.Value.Now, FeedbackTimeoutMs, out var backTrace);
             Pin? other = null;
             if (back is { Closed: [var found] } && found != reached)
             {
@@ -188,7 +188,7 @@ sealed class ConfigSession(IArduinoDevice arduino, PinIo io, SystemConfigStore s
             {
                 char c = Ask(back == null
                     ? "  No contact closed on the way back (timed out) -- the switch may be stuck in that direction."
-                    : $"  Anomaly on the way back: {string.Join(", ", back.Value.Closed)} closed -- expected one other contact.", canStore: true);
+                    : $"  Anomaly on the way back: {string.Join(", ", back.Value.Closed)} closed -- expected one other contact.", canStore: true, watch.Describe(backTrace));
                 if (c == '1') continue;
                 if (c != 'S') return c != EscKey;
             }
@@ -205,12 +205,14 @@ sealed class ConfigSession(IArduinoDevice arduino, PinIo io, SystemConfigStore s
         }
     }
 
-    // Prints `problem` and asks what to do: '1' = retry (drives the other
+    // Prints `problem` and the feedback inputs read during the move (to find
+    // a wiring fault), then asks what to do: '1' = retry (drives the other
     // way), '0' = skip this switch, 'S' = store what is known (only when
     // `canStore`), Esc = abort the scan.
-    static char Ask(string problem, bool canStore)
+    static char Ask(string problem, bool canStore, List<string> trace)
     {
         Console.WriteLine(problem);
+        foreach (var line in trace) Console.WriteLine("  " + line);
         Console.Write($"  1 = retry (drives the other way)   0 = skip this switch   {(canStore ? "S = store the one contact found   " : "")}Esc = abort: ");
         char c = char.ToUpper(ReadChar(ch => ch is '1' or '0' || ch == EscKey || (canStore && char.ToUpper(ch) == 'S')));
         Console.WriteLine(c == EscKey ? "[Esc]" : c.ToString());

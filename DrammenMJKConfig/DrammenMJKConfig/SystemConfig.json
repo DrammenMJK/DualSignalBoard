@@ -9,7 +9,7 @@
       "motor": "0x32:A0\u002BA1",
       "polarity": 0,
       "rett": "0x32:A5",
-      "avvik": "0x32:A7"
+      "avvik": "0x32:A6"
     }
   },
   "dreieskive": {
