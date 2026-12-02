@@ -149,6 +149,10 @@ struct RtLedChip { uint8_t vaddr; uint16_t mask, value; bool dirty; };
 #define MCP_GPIOB  0x13
 #define MCP_OLATA  0x14
 #define MCP_OLATB  0x15
+// Interrupt-on-change compare value -- unused (GPINTEN stays 0), so it holds
+// a "this chip is set up" mark instead; a chip reset clears it to 00.
+#define MCP_DEFVALA 0x06
+#define CHIP_MARK   0xA5
 
 // ---------------------------------------------------------------------------
 // Helpers (unchanged in shape from Simulator.ino)
@@ -371,6 +375,7 @@ static void apply_board_hw(uint8_t slot) {
     mcp_write_reg(vaddr, MCP_GPPUB,  gppuB,  &okFlag);
     mcp_write_reg(vaddr, MCP_OLATA,  0x00,   &okFlag); // universal safe default
     mcp_write_reg(vaddr, MCP_OLATB,  0x00,   &okFlag); // (see PLAN_Phase1.md)
+    mcp_write_reg(vaddr, MCP_DEFVALA, CHIP_MARK, &okFlag); // last: set up completely
 
     // Inverter-enable pins (some one-bit-drive boards need an external
     // inverter actively enabled after bring-up, see PLAN_Phase3.md, "Motor
@@ -671,6 +676,39 @@ static void rt_service() {
 }
 
 // ---------------------------------------------------------------------------
+// Chip reset check. A MCP23017 that resets (supply dip, noise on RESET)
+// comes back with every pin an input and no pull-ups: motors stop, feedback
+// floats, and writes only reach the latch -- until the next reboot, since
+// chips are set up only at boot and on HWU. Once a second each board's
+// DEFVALA mark is read; a chip without it is set up again and reported. A
+// chip that doesn't answer is left alone (cable fault, or not powered yet --
+// it is set up once it answers). Bench test's direction changes don't touch
+// the mark, so they are kept. Runs with the runtime paused too.
+// ---------------------------------------------------------------------------
+#define CHIP_CHECK_MS 1000
+static unsigned long g_chipLastCheck;
+
+static void chip_check_service() {
+    if (!g_prodMode || !g_layoutOk || millis() - g_chipLastCheck < CHIP_CHECK_MS) return;
+    g_chipLastCheck = millis();
+    bool anyReset = false;
+    for (uint8_t i = 0; i < BOARD_CAP; i++) {
+        uint8_t vaddr = EEPROM.read(REGION_BOARD_VADDR + i);
+        if (!resolve_vaddr(vaddr).ok) continue;
+        bool okFlag;
+        uint8_t mark = mcp_read_reg(vaddr, MCP_DEFVALA, &okFlag);
+        if (!okFlag || mark == CHIP_MARK) continue;
+        apply_board_hw(i);
+        char buf[48];
+        snprintf(buf, sizeof(buf), "!CHIP %02X RESET -- set up again", vaddr);
+        Serial.println(buf);
+        anyReset = true;
+    }
+    // The boot sync: every pens back to its panel position, LEDs follow the feedback.
+    if (anyReset && g_runtimeOn) rt_start();
+}
+
+// ---------------------------------------------------------------------------
 // Command handlers
 // (strtok state is live on entry -- use strtok(nullptr, " ") for next token)
 // ---------------------------------------------------------------------------
@@ -807,6 +845,49 @@ static void cmdMRR() {
     if (!okFlag) { errCmd(F("i2c")); return; }
     char buf[3];
     snprintf(buf, sizeof(buf), "%02X", v);
+    Serial.println(buf);
+}
+
+// Generic MCP register write -- "MRW <vaddr> <reg> <val>", hex. MRR's
+// counterpart for bench diagnostics, e.g. faking a chip reset (IODIR FF,
+// GPPU 00, DEFVALA 00) to test the reset check.
+static void cmdMRW() {
+    uint16_t vaddr, reg, val;
+    if (!parseHex(strtok(nullptr, " "), &vaddr)) { errCmd(F("bad vaddr")); return; }
+    if (!parseHex(strtok(nullptr, " "), &reg))   { errCmd(F("bad reg"));   return; }
+    if (!parseHex(strtok(nullptr, " "), &val))   { errCmd(F("bad val"));   return; }
+    bool okFlag;
+    mcp_write_reg((uint8_t)vaddr, (uint8_t)reg, (uint8_t)val, &okFlag);
+    if (okFlag) ok(); else errCmd(F("i2c"));
+}
+
+// Mux presence check ("MUX", no args). i2c_select_bus() ignores the mux's
+// ACK on purpose, so nothing else can tell whether one is fitted. Probes
+// MUX_ADDR with an address-only write (changes nothing), then reads back the
+// control byte -- the channel(s) left selected by the last transaction.
+// -> "ACK <ctrl hex>" | "NACK <endTransmission code>" (2 = no device,
+// 5 = timeout, i.e. a bus fault rather than just no mux).
+// "MUX <ctrl hex>" writes the control byte instead (00 = no channel) ->
+// "OK" | "NACK <code>". Lets I2CD measure one bus segment at a time; holds
+// only until the next MCP access selects its own bus.
+static void cmdMUX() {
+    if (!g_prodMode) { errCmd(F("test mode -- I2C off")); return; }
+    char* arg = strtok(nullptr, " ");
+    uint16_t ctrl = 0;
+    if (arg && (!parseHex(arg, &ctrl) || ctrl > 0xFF)) { errCmd(F("bad ctrl")); return; }
+    Wire.beginTransmission(MUX_ADDR);
+    if (arg) Wire.write((uint8_t)ctrl);
+    uint8_t err = Wire.endTransmission();
+    char buf[10];
+    if (arg && err == 0) { ok(); return; }
+    if (err != 0) {
+        snprintf(buf, sizeof(buf), "NACK %u", err);
+        Serial.println(buf);
+        return;
+    }
+    Wire.requestFrom((int)MUX_ADDR, 1);
+    if (!Wire.available()) { Serial.println(F("ACK --")); return; }
+    snprintf(buf, sizeof(buf), "ACK %02X", Wire.read());
     Serial.println(buf);
 }
 
@@ -1304,7 +1385,9 @@ static void dispatch(char* line) {
     else if (strcmp_P(cmd, PSTR("MW"))    == 0) cmdMW();
     else if (strcmp_P(cmd, PSTR("MR"))    == 0) cmdMR();
     else if (strcmp_P(cmd, PSTR("MRR"))   == 0) cmdMRR();
+    else if (strcmp_P(cmd, PSTR("MRW"))   == 0) cmdMRW();
     else if (strcmp_P(cmd, PSTR("I2CD"))  == 0) cmdI2CD();
+    else if (strcmp_P(cmd, PSTR("MUX"))   == 0) cmdMUX();
     else if (strcmp_P(cmd, PSTR("MBIT"))  == 0) cmdMBIT();
     else if (strcmp_P(cmd, PSTR("PR"))    == 0) cmdPR();
     else if (strcmp_P(cmd, PSTR("PW"))    == 0) cmdPW();
@@ -1365,7 +1448,7 @@ void setup() {
         status(F("EEPROM not used until the config tool erases (EC) or converts it."));
     }
     status(g_prodMode ? F("Mode: PROD (I2C active)") : F("Mode: TEST (I2C off -- SETMODE P, then RST, to enable)"));
-    status(F("Commands: PING SI ER EW EC MDIR MPU MW MR MRR I2CD SETMODE MBIT PR PW HWU HWD SW SR SCU SCD RT RST"));
+    status(F("Commands: PING SI ER EW EC MDIR MPU MW MR MRR MRW I2CD MUX SETMODE MBIT PR PW HWU HWD SW SR SCU SCD RT RST"));
 }
 
 // Collects serial bytes without waiting and dispatches each complete line,
@@ -1393,4 +1476,5 @@ static void serviceSerial() {
 void loop() {
     serviceSerial();
     rt_service();
+    chip_check_service();
 }

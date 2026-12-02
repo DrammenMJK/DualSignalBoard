@@ -67,3 +67,30 @@ extra regulator with 10uF on its output sits about 10 cm from the boards.
 - Random NACKs or garbage reads: scope SDA/SCL before changing anything.
   Rounded edges mean pull-ups too weak. Sharp edges with glitches mean
   crosstalk or a GND problem.
+
+## Observed: chip reset while running (2026-11-12)
+
+- Symptom: Motor Scan on V1/4 (Vallekilen Motors, 0x32, L9110 on A0+A1):
+  both motor pins went low, the motor stopped reacting, and no feedback was
+  found.
+- Read without resetting the Arduino (serial opened with DTR off):
+  IODIRA/B = FF, GPPUA/B = 00 -- the MCP23017 power-on defaults, not the
+  E0/FF from hardware.json. OLATA = 01: the drive after the reset went into
+  the latch only, because every pin was an input. The L9110 saw two
+  undriven inputs (low = off). With no pull-ups, the feedback inputs
+  floated, so no contact was found.
+- The firmware sets a chip up only at boot and on HWU, so a reset chip stays
+  dead until the next restart. `RST` restored E0/E0/00.
+- Cause not found yet. Candidates: RESET (pin 18) not pulled high on this
+  board, a 5 V dip or ground bounce from the motor current, missing 100 nF
+  at VDD. See the Decoupling and RESET sections above.
+- Later the same day: the L9110 wiring was fixed and the motor works.
+- Firmware now catches a chip reset itself. Each set-up chip gets a mark in
+  DEFVALA (0xA5). DEFVALA is otherwise unused, since interrupt-on-change is
+  never enabled. Once a second `loop()` reads the mark on every board. A
+  chip without it is set up again and reported as `!CHIP <vaddr> RESET --
+  set up again`. If the runtime loop is on, it re-syncs as at boot. Bench
+  test's MDIR/MPU changes don't touch the mark, so they are kept. Tested by
+  faking a reset with the new `MRW <vaddr> <reg> <val>` command.
+- If you ever enable interrupt-on-change (INTA/INTB), move the mark to
+  another unused register first.
