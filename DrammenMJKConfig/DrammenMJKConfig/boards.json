@@ -1,12 +1,12 @@
 {
   "_todo": [
-    "Pens labels carry their SVB as a prefix (F = Fossli, H = Havna, V = Vallekilen) because the physical numbers repeat between SVBs (Havna 1-8 vs Fossli 1-7) and every part of the tool finds a pens by its label -- BoardConfig refuses to load duplicate labels. Havna: H1A/H1B (one 3-way pens, two motors -- two pens labels, each with its own motor + feedback), H2-H8 on Havna Motors -- 9 motors in total, still to be verified on the real board (PLAN_Phase3.md says 8). H1's panel side (one 3-position switch or two switches; which LEDs) not decided yet; H102/H104/H106 on Sidespor Motors (also driven from the Havna SVB).",
+    "Pens labels carry their SVB as a prefix (F = Fossli, H = Havna, V = Vallekilen) because the physical numbers repeat between SVBs (Havna 1-8 vs Fossli 1-7) and every part of the tool finds a pens by its label -- BoardConfig refuses to load duplicate labels. Havna: H1A/H1B (one 3-way pens, two motors -- two pens labels, each with its own motor + feedback), H1A is on Sidespor Motors, H1B and H2-H8 on Havna Motors (8 motors). H1's panel side (one 3-position switch or two switches; which LEDs) not decided yet; H102/H104/H106 also on Sidespor Motors (also driven from the Havna SVB).",
     "addressMode is 'prod': every chip resolves to its virtual address (bus*0x10 + real address) from the 'bus' field below. The firmware selects the bus on the I2C mux before each access and ignores the mux's ACK, so on the bench without a mux the select does nothing and only the real address reaches the chip -- the same virtual addresses work with and without the mux.",
     "'bus' values for Fossli Motors Hoyre/Venstre (2) come from PLAN_Phase1.md's earlier site-map table, not restated by the site owner in the message this file was built from. 'bus' for the other 6 boards is exactly what the site owner stated. Note: that same earlier table had Sidespor on bus 3, but the site owner's fresh statement says bus 0 -- trusting the fresh statement, flagging the discrepancy here rather than silently resolving it.",
     "Pins are written as on the schematic: A0-A7 and B0-B7 on the board's first chip, or e.g. 0x21:B3 for another of its chips (real I2C address). Any device can sit on any pin of any chip (PLAN_Phase3.md, section 3). A motor is one pin (inverter makes the second H-bridge line) or two pins on one chip, A0+A1 (driven opposite).",
     "Motor pins are known for Fossli Motors Hoyre, Fossli Motors Venstre and Vallekilen Motors. Sidespor Motors and Havna Motors list their switches but not yet their motor pins; Motor Scan skips them until 'motors' is filled in. Sidespor is being rebuilt like Vallekilen Motors. Vallekilen Stillverk also gets a motor driver -- count and pins TBD.",
     "The status LED is optional on every board.",
-    "Vallekilen Motors has \"panel\": true for the panel moment switch moved onto one of its A5-A7 pins (the other two are the V1/4 feedback; Motor Scan finds which). The panel LED scan never lights a board's declared device pins, so A0-A4 (motor, signal) are safe from it.",
+    "Vallekilen Motors has \"panel\": true for the panel moment switch moved onto one of its A5-A7 pins (the other two are the V1/4 feedback; Motor Scan finds which). The panel LED scan never lights a board's declared device pins, so A0-A4 (motor, signal) are safe from it. V2 has its own motor on B0+B1 and feedback on B2/B3; B4-B7 are unused.",
     "Fossli Motors Venstre: motors and signal lamps are interleaved on Port B (motors B1,B3,B5; signal lamps B0,B2,B4) -- found when driving 'motor bit 0' lit a signal lamp instead. EEPROM is erased and rescanned with the pin-level layout anyway."
   ],
   "addressMode": "prod",
@@ -39,20 +39,20 @@
       "name": "Sidespor Motors",
       "bus": 0,
       "chips": ["0x24"],
-      "switches": ["H102", "H104", "H106"]
+      "switches": ["H102", "H104", "H106", "H1A"]
     },
     {
       "name": "Havna Motors",
       "bus": 1,
       "chips": ["0x20", "0x21"],
-      "switches": ["H1A", "H1B", "H2", "H3", "H4", "H5", "H6", "H7", "H8"]
+      "switches": ["H1B", "H2", "H3", "H4", "H5", "H6", "H7", "H8"]
     },
     {
       "name": "Vallekilen Motors",
       "bus": 1,
       "chips": ["0x22"],
-      "switches": ["V1/4"],
-      "motors": ["A0+A1"],
+      "switches": ["V1/4", "V2"],
+      "motors": ["A0+A1", "B0+B1"],
       "signal": ["A2", "A3", "A4"],
       "panel": true
     },
