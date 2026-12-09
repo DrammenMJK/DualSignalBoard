@@ -15,8 +15,9 @@ sealed class BoardDeclaration
     [JsonPropertyName("bus")] public int Bus { get; set; } // production bus -- ignored when addressMode=test
     [JsonPropertyName("chips")] public List<string> Chips { get; set; } = new(); // real I2C addresses, e.g. "0x20"
     [JsonPropertyName("switches")] public List<string> Switches { get; set; } = new(); // pens labels
-    // Motor pin(s) per switch, same order as `switches`: "B1" or "A0+A1"
-    // (two-pin drive). Left out while the wiring isn't known yet.
+    // The board's motor pin(s), any order: "B1" or "A0+A1" (two-pin drive).
+    // Motor Scan drives each one and asks which switch moved. Left out while
+    // the wiring isn't known yet.
     [JsonPropertyName("motors")] public List<string>? Motors { get; set; }
     [JsonPropertyName("dreieskive")] public List<string>? Dreieskive { get; set; } // its 2 motor pins
     [JsonPropertyName("statusLed")] public string? StatusLed { get; set; }
@@ -51,8 +52,7 @@ sealed class BoardsFile
 // Domain model, resolved from BoardsFile: every pin carries its vaddr.
 // ---------------------------------------------------------------------------
 
-// Motor null: wiring not declared yet.
-sealed record BoardSwitch(string Label, MotorPins? Motor);
+sealed record BoardSwitch(string Label);
 
 // Index = position in boards.json; the firmware's per-board device tables
 // (status LED, signal, inverter enable, track detection) are keyed by it.
@@ -61,6 +61,7 @@ sealed record Board(
     int Index,
     IReadOnlyList<byte> VAddrs,
     IReadOnlyList<BoardSwitch> Switches,
+    IReadOnlyList<MotorPins>? Motors = null,
     (Pin A, Pin B)? Dreieskive = null,
     Pin? StatusLed = null,
     IReadOnlyList<Pin>? Signal = null,
@@ -68,12 +69,13 @@ sealed record Board(
     Pin? TrackDetect = null,
     bool HasPanel = false)
 {
-    public bool HasMotors => Switches.Any(s => s.Motor != null);
+    public IReadOnlyList<MotorPins> DeclaredMotors => Motors ?? [];
+    public bool HasMotors => DeclaredMotors.Count > 0;
 
     // Outputs the board's declared devices drive. The panel LED scan never
     // lights these: one could be a motor pin.
     public IEnumerable<Pin> DeclaredOutputs =>
-        Switches.SelectMany(s => s.Motor is { } m ? m.Levels(true).Select(l => l.Pin) : [])
+        DeclaredMotors.SelectMany(m => m.Levels(true).Select(l => l.Pin))
             .Concat(Dreieskive is { } d ? [d.A, d.B] : [])
             .Concat(Signal ?? [])
             .Concat(new[] { StatusLed, InverterEnable }.OfType<Pin>());
@@ -126,8 +128,6 @@ static class BoardConfig
 
         if (b.Unknown is { Count: > 0 } unknown)
             throw Bad($"unknown key(s) {string.Join(", ", unknown.Keys)} -- see PLAN_Phase3.md 3.5.4 for the schema");
-        if (b.Motors != null && b.Motors.Count != b.Switches.Count)
-            throw Bad($"motors has {b.Motors.Count} entries but switches has {b.Switches.Count}");
         if (b.Signal != null && b.Signal.Count != 3) throw Bad($"signal needs exactly 3 pins (Red/Green1/Green2), has {b.Signal.Count}");
         if (b.Dreieskive != null && b.Dreieskive.Count != 2) throw Bad($"dreieskive needs exactly 2 pins, has {b.Dreieskive.Count}");
 
@@ -157,7 +157,8 @@ static class BoardConfig
             b.Name,
             index,
             vaddrs,
-            b.Switches.Select((label, i) => new BoardSwitch(label, b.Motors is { } m ? MotorOf(m[i]) : null)).ToList(),
+            b.Switches.Select(label => new BoardSwitch(label)).ToList(),
+            b.Motors?.Select(MotorOf).ToList(),
             b.Dreieskive is { } d ? (PinOf(d[0]), PinOf(d[1])) : null,
             b.StatusLed is { } led ? PinOf(led) : null,
             b.Signal?.Select(PinOf).ToList(),

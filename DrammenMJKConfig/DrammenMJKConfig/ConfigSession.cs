@@ -39,8 +39,9 @@ sealed class ConfigSession(IArduinoDevice arduino, PinIo io, SystemConfigStore s
     }
 
     // -------------------------------------------------------------------------
-    // Command 1: Motor scan -- drives each declared motor and finds its two
-    // feedback contacts, on any chip in the hardware table.
+    // Command 1: Motor scan -- drives each declared motor, asks which switch
+    // moved, and finds its two feedback contacts, on any chip in the hardware
+    // table.
     // -------------------------------------------------------------------------
     public void MotorScan()
     {
@@ -63,11 +64,17 @@ sealed class ConfigSession(IArduinoDevice arduino, PinIo io, SystemConfigStore s
         }
         if (missing.Count > 0)
             Console.WriteLine($"{board.Name}: not answering or not in the hardware table, not watched: {string.Join(", ", missing.Select(v => $"0x{v:X2}"))}.");
-        if (ChooseScope(board, onBoard) is not { } todo) { Console.WriteLine("Motor scan aborted."); Console.WriteLine(); return; }
+        if (ChooseScope(board, onBoard) is not { } scope) { Console.WriteLine("Motor scan aborted."); Console.WriteLine(); return; }
+        var (motors, free) = scope;
 
         bool aborted = false;
-        foreach (var sw in todo)
-            if (!ScanSwitch(sw, watch)) { aborted = true; break; }
+        foreach (var motor in motors)
+        {
+            if (free.Count == 0) { Console.WriteLine($"Every switch on {board.Name} has a motor; not driving the rest."); break; }
+            if (!ScanMotor(motor, free, watch)) { aborted = true; break; }
+        }
+        if (!aborted && free.Count > 0)
+            Console.WriteLine($"No motor found for: {string.Join(", ", free.Select(s => s.Switch.Label))}.");
 
         Console.WriteLine(aborted ? "Motor scan aborted." : "Motor scan complete.");
         Console.WriteLine();
@@ -101,38 +108,43 @@ sealed class ConfigSession(IArduinoDevice arduino, PinIo io, SystemConfigStore s
         return ok;
     }
 
-    // The switches to scan, or null to abort. Switches already in EEPROM
-    // are kept (K) or cleared and rescanned (O) -- asked, not silently
-    // skipped. Switches without declared motor pins can't be scanned.
-    List<(BoardSwitch Switch, int Slot)>? ChooseScope(Board board, SystemConfigFile onBoard)
+    // What to scan, or null to abort: the declared motors no switch uses yet,
+    // and the switches still without a motor. Switches already in EEPROM are
+    // kept (K) or cleared and rescanned (O) -- asked, not silently skipped.
+    (List<MotorPins> Motors, List<(BoardSwitch Switch, int Slot)> Free)? ChooseScope(Board board, SystemConfigFile onBoard)
     {
         var all = BoardConfig.AllSwitchSlots().Where(s => s.Board == board).Select(s => (s.Switch, s.Slot)).ToList();
-        foreach (var (sw, _) in all.Where(s => s.Switch.Motor == null))
-            Console.WriteLine($"  {sw.Label}: no motor pins in boards.json -- skipped.");
-        var scannable = all.Where(s => s.Switch.Motor != null).ToList();
-        var configured = scannable.Where(s => onBoard.Switches.GetValueOrDefault(s.Switch.Label)?.IsConfigured == true).ToList();
-        if (configured.Count == 0) return scannable;
+        var configured = all.Where(s => onBoard.Switches.GetValueOrDefault(s.Switch.Label)?.IsConfigured == true).ToList();
+        if (configured.Count == 0) return (board.DeclaredMotors.ToList(), all);
 
         Console.WriteLine($"{configured.Count} switch(es) on {board.Name} already have EEPROM config:");
         foreach (var (sw, _) in configured)
-            Console.WriteLine($"  {sw.Label} (motor {sw.Motor})");
+            Console.WriteLine($"  {sw.Label} (motor {onBoard.Switches[sw.Label].Motor})");
         Console.WriteLine();
         Console.Write("K = keep existing, only scan what's new   O = overwrite all, rescan everything   Esc = abort: ");
         char choice = char.ToUpper(ReadChar(ch => char.ToUpper(ch) is 'K' or 'O' || ch == EscKey));
         Console.WriteLine(choice == EscKey ? "[Esc]" : choice.ToString());
         Console.WriteLine();
         if (choice == EscKey) return null;
-        if (choice == 'K') return scannable.Except(configured).ToList();
+        if (choice == 'K')
+        {
+            var used = configured.Select(s => onBoard.Switches[s.Switch.Label].Motor).ToHashSet();
+            return (board.DeclaredMotors.Where(m => !used.Contains(m)).ToList(), all.Except(configured).ToList());
+        }
 
-        // 'O': clear this board's slots up front, so a switch skipped below
-        // can't keep stale data from an earlier scan.
+        // 'O': clear this board's slots up front, so a switch no motor is
+        // found for below can't keep stale data from an earlier scan.
         bool cleared = store.Store(configured.Select(s => SystemConfigJson.ClearSwitchLine(s.Slot)).ToList(),
             file => { foreach (var (sw, _) in configured) file.Switches.Remove(sw.Label); });
-        return cleared ? scannable : null;
+        return cleared ? (board.DeclaredMotors.ToList(), all) : null;
     }
 
-    // Drives one motor and finds its feedback pins, asking the operator where
-    // it ended. Stores the result in EEPROM, then mirrors it. False = abort.
+    // Drives one motor and asks the operator which pens moved, by its label:
+    // boards.json lists the board's motor pins, not which pens each drives.
+    // Then checks the feedback. With a contact: asks Rett/Avvik and drives
+    // back for the other contact. Without one: a wiring fault, most likely,
+    // but the motor pins are still known and stored for that pens. Stores in
+    // EEPROM, mirrors it, and takes the pens out of `free`. False = abort.
     //
     // RULE (site owner): never assume where a switch is or that it works both
     // ways. It may have just been mounted, sit between its ends, or fail in
@@ -140,13 +152,11 @@ sealed class ConfigSession(IArduinoDevice arduino, PinIo io, SystemConfigStore s
     // contact of the position reached; the other may not have been closed),
     // a retry drives the other way, and a switch that only works one way can
     // still be stored with the one contact found.
-    bool ScanSwitch((BoardSwitch Switch, int Slot) target, InputWatch watch)
+    bool ScanMotor(MotorPins motor, List<(BoardSwitch Switch, int Slot)> free, InputWatch watch)
     {
-        var (sw, slot) = target;
-        var motor = sw.Motor!.Value;
         while (true)
         {
-            Console.WriteLine($"Driving {sw.Label} (motor {motor})...");
+            Console.WriteLine($"Driving motor {motor}...");
             var baseline = watch.Snapshot();
             int motorChip = io.ReadChip(motor.Pin1.VAddr);
             if (baseline == null || motorChip < 0) { Console.WriteLine("  I2C error reading the chips. Aborting scan."); return false; }
@@ -156,22 +166,30 @@ sealed class ConfigSession(IArduinoDevice arduino, PinIo io, SystemConfigStore s
             bool fireState = !(motor.Level(motorChip) ?? false);
             if (!motor.Drive(io, fireState)) { Console.WriteLine("  I2C error driving the motor. Aborting scan."); return false; }
 
+            char pick = AskWhichPensMoved(free, out var target);
+            if (pick == EscKey) return false;
+            if (pick == '0') return true;
+            if (pick == 'R') continue; // drives the other way, to watch it move again
+            var (sw, slot) = target;
+
+            // Returns at once if the contact closed while the operator answered.
             var moved = watch.WaitForContact(baseline, FeedbackTimeoutMs, out var movedTrace);
             if (moved is not { Closed: [var reached] })
             {
                 char c = Ask(moved == null
-                    ? "  No feedback contact closed (timed out). Nothing installed here yet, or the switch is stuck in this direction."
-                    : $"  Anomaly: {string.Join(", ", moved.Value.Closed)} closed at once -- expected one contact.", canStore: false, watch.Describe(movedTrace));
+                    ? $"  No feedback contact closed (timed out) -- wiring fault on {sw.Label}'s feedback, most likely."
+                    : $"  Anomaly: {string.Join(", ", moved.Value.Closed)} closed at once -- expected one contact.",
+                    $"S = store {sw.Label} with motor {motor}, no feedback", watch.Describe(movedTrace));
                 if (c == '1') continue;
-                return c != EscKey;
+                if (c != 'S') return c != EscKey;
+                // The operator sees where it ended: polarity makes the motor
+                // drivable while the feedback wiring is fixed.
+                if (AskPosition(sw) is not bool rettNoFeedback) return false;
+                return Store(sw, slot, new SwitchEntry { Motor = motor, Polarity = PolarityOf(fireState, rettNoFeedback) });
             }
 
             Console.WriteLine($"  Contact closed: {reached}.");
-            Console.Write($"  Is {sw.Label} now at:  R = Rett   A = Avvik   (W = a different pens moved -- skip, fix boards.json   Esc = abort): ");
-            char pos = char.ToUpper(ReadChar(ch => char.ToUpper(ch) is 'R' or 'A' or 'W' || ch == EscKey));
-            Console.WriteLine(pos == EscKey ? "[Esc]" : pos.ToString());
-            if (pos == EscKey) return false;
-            if (pos == 'W') return true;
+            if (AskPosition(sw) is not bool atRett) return false;
 
             // The move back finds the other contact -- and confirms the motor
             // really reverses.
@@ -188,33 +206,63 @@ sealed class ConfigSession(IArduinoDevice arduino, PinIo io, SystemConfigStore s
             {
                 char c = Ask(back == null
                     ? "  No contact closed on the way back (timed out) -- the switch may be stuck in that direction."
-                    : $"  Anomaly on the way back: {string.Join(", ", back.Value.Closed)} closed -- expected one other contact.", canStore: true, watch.Describe(backTrace));
+                    : $"  Anomaly on the way back: {string.Join(", ", back.Value.Closed)} closed -- expected one other contact.",
+                    "S = store the one contact found", watch.Describe(backTrace));
                 if (c == '1') continue;
                 if (c != 'S') return c != EscKey;
             }
 
-            var (polarity, rett, avvik) = FeedbackMapping(fireState, pos == 'R', reached, other);
-            var entry = new SwitchEntry { Motor = motor, Polarity = polarity, Rett = rett, Avvik = avvik };
+            var (polarity, rett, avvik) = FeedbackMapping(fireState, atRett, reached, other);
+            return Store(sw, slot, new SwitchEntry { Motor = motor, Polarity = polarity, Rett = rett, Avvik = avvik });
+        }
+
+        bool Store(BoardSwitch sw, int slot, SwitchEntry entry)
+        {
             if (!store.Store([SystemConfigJson.SwitchLine(slot, entry)], file => file.Switches[sw.Label] = entry))
                 return false;
-
-            Console.WriteLine($"  Stored: {sw.Label} -> motor={motor} pol={polarity} Rett={rett?.ToString() ?? "unknown"} Avvik={avvik?.ToString() ?? "unknown"}");
-            if (other == null) Console.WriteLine("  Its feedback isn't used until a later scan finds both contacts; the motor can be driven.");
+            free.Remove((sw, slot));
+            Console.WriteLine($"  Stored: {sw.Label} -> motor={entry.Motor} pol={entry.Polarity?.ToString() ?? "unknown"} Rett={entry.Rett?.ToString() ?? "unknown"} Avvik={entry.Avvik?.ToString() ?? "unknown"}");
+            if (entry.Rett == null || entry.Avvik == null)
+                Console.WriteLine("  Its feedback isn't used until a later scan finds both contacts.");
             Console.WriteLine();
             return true;
         }
     }
 
+    // True = Rett, false = Avvik, null = Esc (abort).
+    static bool? AskPosition(BoardSwitch sw)
+    {
+        Console.Write($"  Is {sw.Label} now at:  R = Rett   A = Avvik   (Esc = abort): ");
+        char pos = char.ToUpper(ReadChar(ch => char.ToUpper(ch) is 'R' or 'A' || ch == EscKey));
+        Console.WriteLine(pos == EscKey ? "[Esc]" : pos.ToString());
+        return pos == EscKey ? null : pos == 'R';
+    }
+
+    // Lists the pens still without a motor and returns the key pressed:
+    // '1'-'9' (`target` set), '0' = none of them / skip this motor,
+    // 'R' = repeat, Esc = abort.
+    static char AskWhichPensMoved(List<(BoardSwitch Switch, int Slot)> free, out (BoardSwitch Switch, int Slot) target)
+    {
+        var choices = free.Take(9).ToList(); // single-key 1-9
+        Console.WriteLine("  Which pens moved?");
+        for (int i = 0; i < choices.Count; i++)
+            Console.WriteLine($"    {i + 1}) {choices[i].Switch.Label}");
+        Console.Write("  Choice (0 = none / skip this motor, R = repeat, Esc = abort): ");
+        char pick = char.ToUpper(ReadChar(ch => ch == '0' || ch == EscKey || char.ToUpper(ch) == 'R' || (ch >= '1' && ch - '1' < choices.Count)));
+        Console.WriteLine(pick == EscKey ? "[Esc]" : pick.ToString());
+        target = pick is >= '1' and <= '9' ? choices[pick - '1'] : default;
+        return pick;
+    }
+
     // Prints `problem` and the feedback inputs read during the move (to find
     // a wiring fault), then asks what to do: '1' = retry (drives the other
-    // way), '0' = skip this switch, 'S' = store what is known (only when
-    // `canStore`), Esc = abort the scan.
-    static char Ask(string problem, bool canStore, List<string> trace)
+    // way), '0' = skip this motor, 'S' = `storeText`, Esc = abort the scan.
+    static char Ask(string problem, string storeText, List<string> trace)
     {
         Console.WriteLine(problem);
         foreach (var line in trace) Console.WriteLine("  " + line);
-        Console.Write($"  1 = retry (drives the other way)   0 = skip this switch   {(canStore ? "S = store the one contact found   " : "")}Esc = abort: ");
-        char c = char.ToUpper(ReadChar(ch => ch is '1' or '0' || ch == EscKey || (canStore && char.ToUpper(ch) == 'S')));
+        Console.Write($"  1 = retry (drives the other way)   0 = skip this motor   {storeText}   Esc = abort: ");
+        char c = char.ToUpper(ReadChar(ch => ch is '1' or '0' || ch == EscKey || char.ToUpper(ch) == 'S'));
         Console.WriteLine(c == EscKey ? "[Esc]" : c.ToString());
         return c;
     }
@@ -226,9 +274,13 @@ sealed class ConfigSession(IArduinoDevice arduino, PinIo io, SystemConfigStore s
     // level that drives to Rett.
     internal static (int Polarity, Pin? Rett, Pin? Avvik) FeedbackMapping(bool fireState, bool atRett, Pin reached, Pin? other)
     {
-        int polarity = (atRett ? fireState : !fireState) ? 1 : 0;
+        int polarity = PolarityOf(fireState, atRett);
         return atRett ? (polarity, reached, other) : (polarity, other, reached);
     }
+
+    // The motor level that drives to Rett, from the level of the first move
+    // and whether that move ended at Rett.
+    static int PolarityOf(bool fireState, bool atRett) => (atRett ? fireState : !fireState) ? 1 : 0;
 
     // -------------------------------------------------------------------------
     // Command 2: Signal scan -- which declared lamp pin is which color. Lights

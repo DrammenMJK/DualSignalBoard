@@ -4,9 +4,9 @@
     "addressMode is 'prod': every chip resolves to its virtual address (bus*0x10 + real address) from the 'bus' field below. The firmware selects the bus on the I2C mux before each access and ignores the mux's ACK, so on the bench without a mux the select does nothing and only the real address reaches the chip -- the same virtual addresses work with and without the mux.",
     "'bus' values for Fossli Motors Hoyre/Venstre (2) come from PLAN_Phase1.md's earlier site-map table, not restated by the site owner in the message this file was built from. 'bus' for the other 6 boards is exactly what the site owner stated. Note: that same earlier table had Sidespor on bus 3, but the site owner's fresh statement says bus 0 -- trusting the fresh statement, flagging the discrepancy here rather than silently resolving it.",
     "Pins are written as on the schematic: A0-A7 and B0-B7 on the board's first chip, or e.g. 0x21:B3 for another of its chips (real I2C address). Any device can sit on any pin of any chip (PLAN_Phase3.md, section 3). A motor is one pin (inverter makes the second H-bridge line) or two pins on one chip, A0+A1 (driven opposite).",
-    "Motor pins are known for Fossli Motors Hoyre, Fossli Motors Venstre and Vallekilen Motors. Sidespor Motors and Havna Motors list their switches but not yet their motor pins; Motor Scan skips them until 'motors' is filled in. Sidespor is being rebuilt like Vallekilen Motors. Vallekilen Stillverk also gets a motor driver -- count and pins TBD.",
+    "Motor pins are known for Fossli Motors Hoyre, Fossli Motors Venstre, Vallekilen Motors, Sidespor Motors (two pins per motor on Port B, feedback on Port A) and Havna Motors (0x20 all feedback inputs, 0x21 all motor outputs, two pins per motor). Vallekilen Stillverk also gets a motor driver -- count and pins TBD.",
     "The status LED is optional on every board.",
-    "Vallekilen Motors has \"panel\": true for the panel moment switch moved onto one of its A5-A7 pins (the other two are the V1/4 feedback; Motor Scan finds which). The panel LED scan never lights a board's declared device pins, so A0-A4 (motor, signal) are safe from it. V2 has its own motor on B0+B1 and feedback on B2/B3; B4-B7 are unused.",
+    "Vallekilen Motors has \"panel\": true for the panel moment switch moved onto one of its A5-A7 pins (the other two are the V1/4 feedback; Motor Scan finds which). Motor Scan also asks which switch each motor moves; the order of `motors` means nothing. The panel LED scan never lights a board's declared device pins, so A0-A4 (motor, signal) are safe from it. V2 has its own motor on B0+B1 and feedback on B2/B3; B4-B7 are unused.",
     "Fossli Motors Venstre: motors and signal lamps are interleaved on Port B (motors B1,B3,B5; signal lamps B0,B2,B4) -- found when driving 'motor bit 0' lit a signal lamp instead. EEPROM is erased and rescanned with the pin-level layout anyway."
   ],
   "addressMode": "prod",
@@ -39,13 +39,15 @@
       "name": "Sidespor Motors",
       "bus": 0,
       "chips": ["0x24"],
-      "switches": ["H102", "H104", "H106", "H1A"]
+      "switches": ["H102", "H104", "H106", "H1A"],
+      "motors": ["B0+B1", "B2+B3", "B4+B5", "B6+B7"]
     },
     {
       "name": "Havna Motors",
       "bus": 1,
       "chips": ["0x20", "0x21"],
-      "switches": ["H1B", "H2", "H3", "H4", "H5", "H6", "H7", "H8"]
+      "switches": ["H1B", "H2", "H3", "H4", "H5", "H6", "H7", "H8"],
+      "motors": ["0x21:A0+A1", "0x21:A2+A3", "0x21:A4+A5", "0x21:A6+A7", "0x21:B0+B1", "0x21:B2+B3", "0x21:B4+B5", "0x21:B6+B7"]
     },
     {
       "name": "Vallekilen Motors",

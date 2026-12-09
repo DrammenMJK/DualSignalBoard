@@ -80,7 +80,7 @@ public class LayoutV2BenchTests
     public void Operate_DrivesTheTwoPinMotor()
     {
         var io = new PinIo(_device);
-        var motor = BoardConfig.BoardNamed("Vallekilen Motors")!.Switches[0].Motor!.Value;
+        var motor = BoardConfig.BoardNamed("Vallekilen Motors")!.DeclaredMotors[0];
 
         foreach (bool level in new[] { true, false, true, false })
         {

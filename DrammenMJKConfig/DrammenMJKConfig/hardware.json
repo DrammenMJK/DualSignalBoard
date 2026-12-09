@@ -145,7 +145,59 @@
       ]
     },
     {
-      "name": "Unknown board 0x24",
+      "name": "Havna Motors",
+      "category": "SCB",
+      "chips": [
+        {
+          "vaddr": "0x30",
+          "portA": [
+            "in-pu",
+            "in-pu",
+            "in-pu",
+            "in-pu",
+            "in-pu",
+            "in-pu",
+            "in-pu",
+            "in-pu"
+          ],
+          "portB": [
+            "in-pu",
+            "in-pu",
+            "in-pu",
+            "in-pu",
+            "in-pu",
+            "in-pu",
+            "in-pu",
+            "in-pu"
+          ]
+        },
+        {
+          "vaddr": "0x31",
+          "portA": [
+            "out",
+            "out",
+            "out",
+            "out",
+            "out",
+            "out",
+            "out",
+            "out"
+          ],
+          "portB": [
+            "out",
+            "out",
+            "out",
+            "out",
+            "out",
+            "out",
+            "out",
+            "out"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sidespor Motors",
       "category": "SCB",
       "chips": [
         {

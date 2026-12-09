@@ -536,25 +536,50 @@ a port per record type.</li>
 </ol>
 <h2 id="36-scans-and-runtime">3.6 Scans and runtime</h2>
 <ol type="1">
-<li><strong>Motor Scan</strong>: drives each declared motor of the
-picked board, then watches <strong>every input pin of that board&#39;s
-chips</strong> (both ports) until a feedback contact
-<strong>closes</strong> (an input goes low and stays): that is the
-contact of the position reached. The move back finds the other contact
-the same way. A contact that only opens doesn&#39;t count, so a motor that
-starts between its ends (e.g. a two-pin motor at 00) scans too. The
-contacts can be on any of the board&#39;s chips (3.4.2). Nothing else on the
-bus is read, so one board can be scanned on its own and a cable fault
-elsewhere can&#39;t affect it; a chip of the board that doesn&#39;t answer is
-reported and left out. Output pins are ignored (they change with the
-motor itself). The PC polls each chip in turn (<code>PR</code>); the
-settle rule from <code>MPOLL</code> (both contacts changed and stable)
-moves to the PC.</li>
-<li><strong>Signal Scan / Track Detection / Dreieskive / Command Mode /
-Panel scans</strong>: use the declared pins, any port.</li>
-<li><strong>Runtime loop</strong>: watches every vaddr that holds a
+<li><p><strong>Motor Scan</strong> (site owner, 2026-12-06).
+<code>boards.json</code> lists a board&#39;s pens labels and its motor pins,
+but not which pins drive which pens, nor where the feedback is. The
+operator never deals with pins: they answer with pens labels, and the
+tool finds and stores the pins. The steps:</p>
+<ol type="1">
+<li>Write the declared board facts (dreieskive, status LED, inverter
+enable). They are not scanned.</li>
+<li>If pens on the board are already in EEPROM: K = keep them and scan
+only what is new, O = clear and rescan all.</li>
+<li>For each motor of the board, one at a time: drive it, then ask
+<strong>which pens moved</strong>, by label, from the pens still without
+a motor (0 = none, R = drive again). The motor pins now belong to that
+pens.</li>
+<li>Check the feedback (algorithm below). No contact closed: most likely
+a wiring fault. Report it, ask Rett or Avvik (the operator sees where it
+ended), and still store the pens with its motor pins and polarity,
+without feedback, so it can be driven while the wiring is fixed. Or
+retry, which drives the other way.</li>
+<li>A contact closed: ask Rett or Avvik.</li>
+<li>Drive back to find the other contact and confirm the motor reverses.
+If none closes, the pens can be stored with the one contact found.</li>
+<li>Store the pens in EEPROM and <code>SystemConfig.json</code> (keyed
+by its label), and go to the next motor. Stop when every pens has a
+motor.</li>
+</ol>
+<p>Feedback algorithm: after the motor is driven, Motor Scan watches
+<strong>every input pin of that board&#39;s chips</strong> (both ports)
+until a feedback contact <strong>closes</strong> (an input goes low and
+stays): that is the contact of the position reached. The move back finds
+the other contact the same way. A contact that only opens doesn&#39;t count,
+so a motor that starts between its ends (e.g. a two-pin motor at 00)
+scans too. The contacts can be on any of the board&#39;s chips (3.4.2).
+Nothing else on the bus is read, so one board can be scanned on its own
+and a cable fault elsewhere can&#39;t affect it; a chip of the board that
+doesn&#39;t answer is reported and left out. Output pins are ignored (they
+change with the motor itself). The PC polls each chip in turn
+(<code>PR</code>); the settle rule from <code>MPOLL</code> (both
+contacts changed and stable) moves to the PC.</p></li>
+<li><p><strong>Signal Scan / Track Detection / Dreieskive / Command Mode
+/ Panel scans</strong>: use the declared pins, any port.</p></li>
+<li><p><strong>Runtime loop</strong>: watches every vaddr that holds a
 panel input or a feedback pin, 16 bits each; drives motors and LEDs
-through <code>pins_write</code> (rule 3.4.4).</li>
+through <code>pins_write</code> (rule 3.4.4).</p></li>
 </ol>
 <h2 id="37-wire-format-as-implemented">3.7 Wire format as
 implemented</h2>

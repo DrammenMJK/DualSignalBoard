@@ -18,9 +18,9 @@ public class BoardConfigTests
     }
 
     [Test]
-    public void AllSwitchSlots_MotorsAreTheDeclaredPinsOnEachBoardsOwnChip()
+    public void DeclaredMotors_AreThePinsOnEachBoardsOwnChip()
     {
-        var motors = BoardConfig.AllSwitchSlots().Select(s => s.Switch.Motor.ToString()).ToList();
+        var motors = BoardConfig.Boards.SelectMany(b => b.DeclaredMotors).Select(m => m.ToString()).ToList();
 
         Assert.That(motors, Is.EqualTo(new[] { "0x20:B0", "0x20:B1", "0x20:B2", "0x20:B3", "0x21:B0", "0x21:B1", "0x21:B2" }));
     }
@@ -76,7 +76,7 @@ public class BoardConfigTests
             Name = "Vallekilen Motors", Bus = 1, Chips = ["0x22"], Switches = ["V1/4"], Motors = ["A0+A1"],
         }, "prod"));
 
-        var motor = BoardConfig.Boards[0].Switches[0].Motor!.Value;
+        var motor = BoardConfig.Boards[0].DeclaredMotors[0];
         Assert.That((motor.Pin1, motor.Pin2), Is.EqualTo((new Pin(0x32, 0), (Pin?)new Pin(0x32, 1))));
     }
 
@@ -88,15 +88,15 @@ public class BoardConfigTests
             Name = "Havna Motors", Bus = 1, Chips = ["0x20", "0x21"], Switches = ["H2"], Motors = ["0x21:B3"],
         }, "prod"));
 
-        Assert.That(BoardConfig.Boards[0].Switches[0].Motor!.Value.Pin1, Is.EqualTo(new Pin(0x31, 11)));
+        Assert.That(BoardConfig.Boards[0].DeclaredMotors[0].Pin1, Is.EqualTo(new Pin(0x31, 11)));
     }
 
     [Test]
-    public void SwitchesWithoutMotors_AreListedWithNoMotor()
+    public void SwitchesWithoutMotors_AreNotAMotorBoard()
     {
         BoardConfig.ApplyBoardsFile(OneBoard(new BoardDeclaration { Name = "Sidespor Motors", Chips = ["0x24"], Switches = ["H102"] }));
 
-        Assert.That(BoardConfig.Boards[0].Switches[0].Motor, Is.Null);
+        Assert.That(BoardConfig.Boards[0].DeclaredMotors, Is.Empty);
         Assert.That(BoardConfig.MotorBoards, Is.Empty);
     }
 
@@ -130,8 +130,6 @@ public class BoardConfigTests
 
     static IEnumerable<TestCaseData> InvalidBoards()
     {
-        yield return new TestCaseData(new BoardDeclaration { Name = "X", Chips = ["0x20"], Switches = ["1", "2"], Motors = ["B1"] })
-            .SetName("motors shorter than switches");
         yield return new TestCaseData(new BoardDeclaration { Name = "X", Chips = ["0x20"], Signal = ["B0", "B2"] })
             .SetName("signal not 3 pins");
         yield return new TestCaseData(new BoardDeclaration { Name = "X", Chips = ["0x20"], Dreieskive = ["B4"] })
@@ -167,6 +165,6 @@ public class BoardConfigTests
         string path = Path.Combine(ConfigFolder.Find(AppContext.BaseDirectory)!, "boards.json");
 
         Assert.DoesNotThrow(() => BoardConfig.Load(path));
-        Assert.That(BoardConfig.BoardNamed("Vallekilen Motors")!.Switches[0].Motor.ToString(), Is.EqualTo("0x32:A0+A1"));
+        Assert.That(BoardConfig.BoardNamed("Vallekilen Motors")!.DeclaredMotors[0].ToString(), Is.EqualTo("0x32:A0+A1"));
     }
 }

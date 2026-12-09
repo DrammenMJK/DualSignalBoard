@@ -55,17 +55,17 @@ sealed class CommandSession(IArduinoDevice arduino, PinIo io, SystemConfigStore 
             ('7', "Dreieskive (run CW / CCW / stop)", board.Dreieskive != null, () => RunDreieskive(board)),
         }.Where(i => i.Present).Select(i => (i.Key, i.Text, i.Run)).ToArray();
 
-    // Per switch with a motor: its slot and polarity when scanned (from the
-    // board's EEPROM config), else the motor pins declared in boards.json.
+    // Scanned switches with their slot and polarity (from the board's EEPROM
+    // config), then the declared motors no scan has tied to a switch yet,
+    // named by their pins.
     internal static List<(string Label, int? Slot, MotorPins Motor, int? Polarity)> ResolveMotors(Board board, SystemConfigFile onBoard)
     {
-        var motors = new List<(string, int?, MotorPins, int?)>();
+        var motors = new List<(string Label, int? Slot, MotorPins Motor, int? Polarity)>();
         foreach (var (b, sw, slot) in BoardConfig.AllSwitchSlots())
-        {
-            if (b != board) continue;
-            if (onBoard.Switches.GetValueOrDefault(sw.Label) is { Motor: { } scanned } e) motors.Add((sw.Label, slot, scanned, e.Polarity));
-            else if (sw.Motor is { } declared) motors.Add((sw.Label, null, declared, null));
-        }
+            if (b == board && onBoard.Switches.GetValueOrDefault(sw.Label) is { Motor: { } scanned } e)
+                motors.Add((sw.Label, slot, scanned, e.Polarity));
+        foreach (var m in board.DeclaredMotors.Where(m => motors.All(x => x.Motor != m)).ToList())
+            motors.Add((m.ToString(), null, m, null));
         return motors.Take(9).ToList(); // single-key 1-9, no board has more yet
     }
 
@@ -140,7 +140,7 @@ sealed class CommandSession(IArduinoDevice arduino, PinIo io, SystemConfigStore 
     // at once. A two-pin motor's second pin always gets the opposite level.
     void RunMotorPinTest(Board board)
     {
-        var motors = board.Switches.Where(s => s.Motor != null).Select(s => (s.Label, Motor: s.Motor!.Value)).ToList();
+        var motors = board.DeclaredMotors.Select((m, i) => (Label: $"Motor {i + 1}", Motor: m)).ToList();
         var motorCmd = new bool[motors.Count];
         bool enableCmd = false;
         var en = board.InverterEnable;

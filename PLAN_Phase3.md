@@ -233,8 +233,30 @@ Three thin layers, both in firmware and on the PC. Not a class hierarchy.
 
 ### 3.6 Scans and runtime
 
-1. **Motor Scan**: drives each declared motor of the picked board, then
-   watches **every input pin of that board's chips** (both ports) until a
+1. **Motor Scan** (site owner, 2026-12-06). `boards.json` lists a board's
+   pens labels and its motor pins, but not which pins drive which pens, nor
+   where the feedback is. The operator never deals with pins: they answer
+   with pens labels, and the tool finds and stores the pins. The steps:
+   1. Write the declared board facts (dreieskive, status LED, inverter
+      enable). They are not scanned.
+   2. If pens on the board are already in EEPROM: K = keep them and scan
+      only what is new, O = clear and rescan all.
+   3. For each motor of the board, one at a time: drive it, then ask
+      **which pens moved**, by label, from the pens still without a motor
+      (0 = none, R = drive again). The motor pins now belong to that pens.
+   4. Check the feedback (algorithm below). No contact closed: most likely
+      a wiring fault. Report it, ask Rett or Avvik (the operator sees where
+      it ended), and still store the pens with its motor pins and polarity,
+      without feedback, so it can be driven while the wiring is fixed. Or
+      retry, which drives the other way.
+   5. A contact closed: ask Rett or Avvik.
+   6. Drive back to find the other contact and confirm the motor reverses.
+      If none closes, the pens can be stored with the one contact found.
+   7. Store the pens in EEPROM and `SystemConfig.json` (keyed by its label),
+      and go to the next motor. Stop when every pens has a motor.
+
+   Feedback algorithm: after the motor is driven, Motor Scan watches
+   **every input pin of that board's chips** (both ports) until a
    feedback contact **closes** (an input goes low and stays): that is the
    contact of the position reached. The move back finds the other contact
    the same way. A contact that only opens doesn't count, so a motor that
