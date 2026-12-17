@@ -116,6 +116,58 @@
       ]
     },
     {
+      "name": "Havna Stillverk",
+      "category": "SVB",
+      "chips": [
+        {
+          "vaddr": "0x23",
+          "portA": [
+            "in-pu",
+            "in-pu",
+            "in-pu",
+            "in-pu",
+            "in-pu",
+            "in-pu",
+            "in-pu",
+            "in-pu"
+          ],
+          "portB": [
+            "out",
+            "out",
+            "out",
+            "out",
+            "out",
+            "out",
+            "out",
+            "out"
+          ]
+        },
+        {
+          "vaddr": "0x22",
+          "portA": [
+            "out",
+            "out",
+            "out",
+            "out",
+            "in-pu",
+            "in-pu",
+            "in-pu",
+            "in-pu"
+          ],
+          "portB": [
+            "out",
+            "out",
+            "out",
+            "out",
+            "out",
+            "out",
+            "out",
+            "out"
+          ]
+        }
+      ]
+    },
+    {
       "name": "Vallekilen Motors",
       "category": "SCB",
       "chips": [
