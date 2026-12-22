@@ -5,6 +5,96 @@
   "site": "Fossli",
   "svb": "Fossli",
   "switches": {
+    "F101": {
+      "motor": "0x40:B3",
+      "polarity": 0,
+      "rett": null,
+      "avvik": null
+    },
+    "F2": {
+      "motor": "0x40:B1",
+      "polarity": 1,
+      "rett": null,
+      "avvik": null
+    },
+    "F4": {
+      "motor": "0x40:B5",
+      "polarity": 1,
+      "rett": null,
+      "avvik": null
+    },
+    "H102": {
+      "motor": "0x24:B0\u002BB1",
+      "polarity": 1,
+      "rett": "0x24:A7",
+      "avvik": "0x24:A6"
+    },
+    "H104": {
+      "motor": "0x24:B6\u002BB7",
+      "polarity": 0,
+      "rett": "0x24:A1",
+      "avvik": "0x24:A0"
+    },
+    "H106": {
+      "motor": "0x24:B4\u002BB5",
+      "polarity": 0,
+      "rett": "0x24:A5",
+      "avvik": "0x24:A4"
+    },
+    "H1A": {
+      "motor": "0x24:B2\u002BB3",
+      "polarity": 1,
+      "rett": "0x24:A2",
+      "avvik": "0x24:A3"
+    },
+    "H1B": {
+      "motor": "0x31:B4\u002BB5",
+      "polarity": 0,
+      "rett": "0x30:A2",
+      "avvik": "0x30:A3"
+    },
+    "H2": {
+      "motor": "0x31:A0\u002BA1",
+      "polarity": 0,
+      "rett": "0x30:B6",
+      "avvik": "0x30:B7"
+    },
+    "H3": {
+      "motor": "0x31:B0\u002BB1",
+      "polarity": 0,
+      "rett": "0x30:A6",
+      "avvik": "0x30:A7"
+    },
+    "H4": {
+      "motor": "0x31:A6\u002BA7",
+      "polarity": 1,
+      "rett": "0x30:B5",
+      "avvik": "0x30:B4"
+    },
+    "H5": {
+      "motor": "0x31:A4\u002BA5",
+      "polarity": 0,
+      "rett": "0x30:A5",
+      "avvik": "0x30:A4"
+    },
+    "H6": {
+      "motor": "0x31:A2\u002BA3",
+      "polarity": 1,
+      "rett": "0x30:A0",
+      "avvik": "0x30:A1"
+    },
+    "H7": {
+      "motor": "0x31:B6\u002BB7",
+      "polarity": 0,
+      "rett": "0x30:B1",
+      "avvik": "0x30:B0"
+    },
+    "H8": {
+      "motor": "0x31:B2\u002BB3",
+      "polarity": 1,
+      "rett": "0x30:B3",
+      "avvik": "0x30:B2"
+    },
     "V1/4": {
       "motor": "0x32:A0\u002BA1",
       "polarity": 0,
@@ -13,12 +103,140 @@
     }
   },
   "dreieskive": {
-    "pinA": null,
-    "pinB": null,
+    "pinA": "0x44:B4",
+    "pinB": "0x44:B5",
     "cwPolarity": null
   },
-  "statusLeds": {},
-  "svbSwitches": {},
+  "statusLeds": {
+    "Fossli Motors Hoyre": {
+      "pin": "0x44:B7"
+    },
+    "Fossli Motors Venstre": {
+      "pin": "0x40:B6"
+    }
+  },
+  "svbSwitches": {
+    "F1": {
+      "pin": "0x20:A4",
+      "pinCw": null,
+      "pinCcw": null,
+      "polarity": 0
+    },
+    "F3": {
+      "pin": "0x20:A5",
+      "pinCw": null,
+      "pinCcw": null,
+      "polarity": 1
+    },
+    "F5/6": {
+      "pin": "0x20:A7",
+      "pinCw": null,
+      "pinCcw": null,
+      "polarity": 1
+    },
+    "F7": {
+      "pin": "0x20:A6",
+      "pinCw": null,
+      "pinCcw": null,
+      "polarity": 1
+    },
+    "F101": {
+      "pin": "0x20:A1",
+      "pinCw": null,
+      "pinCcw": null,
+      "polarity": 1
+    },
+    "F2": {
+      "pin": "0x20:A0",
+      "pinCw": null,
+      "pinCcw": null,
+      "polarity": 0
+    },
+    "F4": {
+      "pin": "0x20:A2",
+      "pinCw": null,
+      "pinCcw": null,
+      "polarity": 0
+    },
+    "H102": {
+      "pin": "0x23:A2",
+      "pinCw": null,
+      "pinCcw": null,
+      "polarity": 1
+    },
+    "H104": {
+      "pin": "0x23:A1",
+      "pinCw": null,
+      "pinCcw": null,
+      "polarity": 1
+    },
+    "H106": {
+      "pin": "0x23:A0",
+      "pinCw": null,
+      "pinCcw": null,
+      "polarity": 1
+    },
+    "H1A": {
+      "pin": "0x22:A4",
+      "pinCw": null,
+      "pinCcw": null,
+      "polarity": 0
+    },
+    "H1B": {
+      "pin": "0x22:A5",
+      "pinCw": null,
+      "pinCcw": null,
+      "polarity": 0
+    },
+    "H2": {
+      "pin": "0x23:A6",
+      "pinCw": null,
+      "pinCcw": null,
+      "polarity": 0
+    },
+    "H3": {
+      "pin": "0x22:A6",
+      "pinCw": null,
+      "pinCcw": null,
+      "polarity": 1
+    },
+    "H4": {
+      "pin": "0x23:A7",
+      "pinCw": null,
+      "pinCcw": null,
+      "polarity": 0
+    },
+    "H5": {
+      "pin": "0x22:A7",
+      "pinCw": null,
+      "pinCcw": null,
+      "polarity": 1
+    },
+    "H6": {
+      "pin": "0x23:A5",
+      "pinCw": null,
+      "pinCcw": null,
+      "polarity": 1
+    },
+    "H7": {
+      "pin": "0x23:A4",
+      "pinCw": null,
+      "pinCcw": null,
+      "polarity": 0
+    },
+    "H8": {
+      "pin": "0x23:A3",
+      "pinCw": null,
+      "pinCcw": null,
+      "polarity": 1
+    },
+    "dreieskive": {
+      "pin": null,
+      "pinCw": "0x21:A6",
+      "pinCcw": "0x21:A7",
+      "polarity": null
+    }
+  },
   "panelLeds": [],
   "signals": {
     "Vallekilen Motors": {
@@ -28,5 +246,9 @@
     }
   },
   "trackDetection": {},
-  "inverterEnables": {}
+  "inverterEnables": {
+    "Fossli Motors Venstre": {
+      "pin": "0x40:A7"
+    }
+  }
 }

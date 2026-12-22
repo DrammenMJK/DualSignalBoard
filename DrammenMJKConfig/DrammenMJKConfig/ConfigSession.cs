@@ -229,6 +229,118 @@ sealed class ConfigSession(IArduinoDevice arduino, PinIo io, SystemConfigStore s
         }
     }
 
+    // -------------------------------------------------------------------------
+    // Feedback scan -- for a switch whose motor is already stored: moves it
+    // both ways and stores only its feedback contacts. Motor and polarity stay
+    // as they are, so nothing is asked about which switch moved or where to.
+    // -------------------------------------------------------------------------
+    public void FeedbackScan()
+    {
+        Console.WriteLine();
+        Console.WriteLine("--- Feedback scan (motor already known) ---");
+        Console.WriteLine("Moves one switch both ways and finds its feedback contacts. Motor and direction are kept.");
+        if (store.Download() is not { } onBoard) return;
+
+        bool Drivable(string l) => onBoard.Switches.GetValueOrDefault(l) is { Motor: not null, Polarity: not null };
+        bool Complete(string l) => onBoard.Switches[l] is { Rett: not null, Avvik: not null };
+        Console.WriteLine("* = feedback missing or incomplete.");
+        if (PanelScanSession.PickPens(Drivable, l => Complete(l) ? l : l + "*") is not { } label) { Console.WriteLine(); return; }
+
+        var (board, sw, slot) = BoardConfig.AllSwitchSlots().First(s => s.Switch.Label == label);
+        var entry = onBoard.Switches[label];
+        if (InputWatch.ForBoard(arduino, io, board.VAddrs, out var missing) is not { } watch)
+        {
+            Console.WriteLine($"  {board.Name} doesn't answer (or isn't in the hardware table) -- check the cable and power, upload hardware.json.");
+            Console.WriteLine();
+            return;
+        }
+        if (missing.Count > 0)
+            Console.WriteLine($"{board.Name}: not answering or not in the hardware table, not watched: {string.Join(", ", missing.Select(v => $"0x{v:X2}"))}.");
+
+        if (FindFeedback(sw, entry, watch) is not { } found)
+        {
+            Console.WriteLine($"  Nothing stored: {label} keeps Rett={entry.Rett?.ToString() ?? "-"} Avvik={entry.Avvik?.ToString() ?? "-"}.");
+            Console.WriteLine();
+            return;
+        }
+
+        foreach (var (other, e) in onBoard.Switches.Where(kv => kv.Key != label))
+            foreach (var pin in new[] { found.Rett, found.Avvik }.OfType<Pin>().Where(p => p == e.Rett || p == e.Avvik))
+                Console.WriteLine($"  WARNING: {pin} is also {other}'s feedback -- one of the two is wrong.");
+
+        if (store.Store([SystemConfigJson.SwitchLine(slot, found)], file => file.Switches[label] = found))
+        {
+            Console.WriteLine($"  Stored: {label} -> Rett={found.Rett?.ToString() ?? "unknown"} Avvik={found.Avvik?.ToString() ?? "unknown"} (motor {found.Motor} unchanged).");
+            if (found.Rett == null || found.Avvik == null)
+                Console.WriteLine("  Its feedback isn't used until a later scan finds both contacts.");
+        }
+        Console.WriteLine();
+    }
+
+    // The entry with the contacts found, or null to store nothing. Same rule
+    // as ScanMotor: start position unknown, one closing contact is a move, a
+    // retry drives the other way, one contact alone can be stored.
+    internal SwitchEntry? FindFeedback(BoardSwitch sw, SwitchEntry entry, InputWatch watch)
+    {
+        var motor = entry.Motor!.Value;
+        bool rettLevel = entry.Polarity == 1;
+        string Side(bool level) => level == rettLevel ? "Rett" : "Avvik";
+        while (true)
+        {
+            var baseline = watch.Snapshot();
+            int motorChip = io.ReadChip(motor.Pin1.VAddr);
+            if (baseline == null || motorChip < 0) { Console.WriteLine("  I2C error reading the chips."); return null; }
+
+            bool level = !(motor.Level(motorChip) ?? false);
+            Console.WriteLine($"  Driving {sw.Label} ({motor}) to {Side(level)}...");
+            if (!motor.Drive(io, level)) { Console.WriteLine("  I2C error driving the motor."); return null; }
+            var moved = watch.WaitForContact(baseline, FeedbackTimeoutMs, out var movedTrace);
+            if (moved is not { Closed: [var reached] })
+            {
+                if (AskRetry(moved == null
+                    ? $"  No feedback contact closed at {Side(level)} (timed out)."
+                    : $"  Anomaly: {string.Join(", ", moved.Value.Closed)} closed at once -- expected one contact.",
+                    null, watch.Describe(movedTrace)) == '1') continue;
+                return null;
+            }
+            Console.WriteLine($"  {Side(level)} contact: {reached}.");
+
+            Console.WriteLine($"  Driving {sw.Label} to {Side(!level)}...");
+            if (!motor.Drive(io, !level)) { Console.WriteLine("  I2C error driving the motor."); return null; }
+            var back = watch.WaitForContact(moved.Value.Now, FeedbackTimeoutMs, out var backTrace);
+            Pin? other = null;
+            if (back is { Closed: [var found] } && found != reached)
+            {
+                other = found;
+                Console.WriteLine($"  {Side(!level)} contact: {other}.");
+            }
+            else
+            {
+                char c = AskRetry(back == null
+                    ? $"  No contact closed at {Side(!level)} (timed out)."
+                    : $"  Anomaly on the way to {Side(!level)}: {string.Join(", ", back.Value.Closed)} closed -- expected one other contact.",
+                    $"S = store only the {Side(level)} contact", watch.Describe(backTrace));
+                if (c == '1') continue;
+                if (c != 'S') return null;
+            }
+
+            var (polarity, rett, avvik) = FeedbackMapping(level, level == rettLevel, reached, other);
+            return new SwitchEntry { Motor = motor, Polarity = polarity, Rett = rett, Avvik = avvik };
+        }
+    }
+
+    // Prints `problem` and the inputs read during the move, then asks:
+    // '1' = retry, 'S' = `storeText` (if there is something to store), Esc = stop.
+    static char AskRetry(string problem, string? storeText, List<string> trace)
+    {
+        Console.WriteLine(problem);
+        foreach (var line in trace) Console.WriteLine("  " + line);
+        Console.Write($"  1 = retry (drives the other way)   {(storeText == null ? "" : storeText + "   ")}Esc = stop, store nothing: ");
+        char c = char.ToUpper(ReadChar(ch => ch == '1' || ch == EscKey || (storeText != null && char.ToUpper(ch) == 'S')));
+        Console.WriteLine(c == EscKey ? "[Esc]" : c.ToString());
+        return c;
+    }
+
     // True = Rett, false = Avvik, null = Esc (abort).
     static bool? AskPosition(BoardSwitch sw)
     {

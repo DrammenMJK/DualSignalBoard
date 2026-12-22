@@ -191,8 +191,11 @@ sealed class PanelScanSession(PinIo io, SystemConfigStore store)
             .ToDictionary(g => g.Key, g => (ushort)g.Aggregate(0, (m, p) => m | p.Mask)));
 
         if (ReadPanel() is not { } panel) return;
-        if (panel.SvbSwitches.Count > 0)
-            Console.WriteLine($"Already configured (kept unless reassigned): {string.Join(", ", panel.SvbSwitches.Keys)}");
+        // The table holds every panel's inputs: list only the ones on this board.
+        var onBoard = panel.SvbSwitches.Where(kv => kv.Value.Pins.Any(p => board.VAddrs.Contains(p.VAddr))).Select(kv => kv.Key).ToList();
+        Console.WriteLine(onBoard.Count > 0
+            ? $"Already configured on {board.Name} (kept unless reassigned): {string.Join(", ", onBoard)}"
+            : $"No switches configured on {board.Name} yet.");
 
         // Which key (if any) already uses this input pin.
         string? Owner(Pin pin) => panel.SvbSwitches.FirstOrDefault(kv => kv.Value.Pins.Contains(pin)).Key;

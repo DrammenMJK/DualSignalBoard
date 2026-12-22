@@ -98,6 +98,7 @@ var configMenu = new Menu(
         ('2', "Board scans — motors, signals, track detection, dreieskive", Group("Board scans",
         [
             ('1', "Motor scan — find switch motors + feedback", config.MotorScan),
+            ('F', "Feedback scan — find feedback only, for a switch whose motor is known", config.FeedbackScan),
             ('2', "Signal scan — which signal lamp pin is Red/Green1/Green2", config.SignalScan),
             ('3', "Track detection — set which level means train present", config.TrackDetectionScan),
             ('D', "Dreieskive test — run it each way, set which is clockwise", dreieskive.Run),
