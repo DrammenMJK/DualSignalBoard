@@ -90,8 +90,33 @@ If an LED is too bright, use 10 kΩ on the 8 V rail and 4.7 kΩ on the
 - Keep the motor ground return separate from the MCP23017/logic ground return
   so motor noise stays off the I2C bus.
 
+## Boards back-powered from USB when the main power is off (2026-12-22)
+
+With the main power off, the boards still run: they get 5 V from the
+Arduino's USB port through the I2C cables. They answer on I2C, so it looks
+normal, but a board can drop out.
+
+- Symptom: Sidespor Motors (bus 0, chip 0x24) got its missing I2C cable, and
+  Fossli Motors Hoyre (bus 2, chip 0x24, vaddr 0x44) stopped answering. The
+  other nine chips read without errors.
+- It looked like an address or mux problem, since both boards are chip 0x24,
+  but it wasn't: the mux read back the right channel (`ACK 04`) after each
+  failed read.
+- Bus 2's idle SDA/SCL (`I2CD`) was unsteady, 4.3-5.0 V. The other buses were
+  steady at 4.98-5.00 V.
+- Fix: main power turned on. All ten chips answered, and bus 2 was steady at
+  4.99-5.00 V.
+
+Rules:
+
+- Turn on the main power before testing or scanning.
+- Don't run motors or Motor Scan on USB power alone.
+- If a board goes missing, check the main power first, then the cables.
+
 ## Not verified
 
 - Iq and θJA come from typical 78L05 data, not the datasheet of the exact
   part.
 - Measure the 8 V output once after assembly.
+- USB back-power: Hoyre's 5 V was not measured while it was missing. Too low
+  a supply voltage is the likely cause, not a measured one.
